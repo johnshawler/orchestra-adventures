@@ -1,0 +1,51 @@
+<title>Band Adventures</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Oswald:wght@500;700&family=Texturina:wght@700&family=Alegreya:wght@500;700&display=swap">
+<style>
+/* layout: the movie's 16:9 stage, now playable, with one control bar under it. One dark look, like a screening room. */
+:root { --bg: #0d1216; --bar: #161e24; --fg: #e9eef0; --muted: #94a5ad; --accent: #f59a23; --line: #2a3640; --ui: "Alegreya", Georgia, serif; color-scheme: dark; }
+html, body { height: 100%; }
+body { background: var(--bg); color: var(--fg); font: 15px/1.3 var(--ui); overflow: hidden; }
+.page { height: 100%; box-sizing: border-box; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 10px; padding-block: 10px; padding-left: max(16px, env(safe-area-inset-left, 0px)); padding-right: max(16px, env(safe-area-inset-right, 0px)); }
+.stage { position: relative; width: min(100%, calc((100vh - 84px) * 16 / 9)); max-width: 100%; aspect-ratio: 16 / 9; background: #000; border-radius: 4px; overflow: hidden; touch-action: none; }
+canvas { display: block; width: 100%; height: 100%; touch-action: none; -webkit-user-select: none; user-select: none; }
+.note[hidden] { display: none; }
+.note { position: absolute; inset: 0; display: grid; place-items: center; color: var(--muted); text-align: center; padding: 16px; }
+.bar { width: min(100%, calc((100vh - 84px) * 16 / 9)); box-sizing: border-box; display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; background: var(--bar); border: 1px solid var(--line); border-radius: 6px; padding: 6px 10px; }
+.bar label { display: flex; align-items: center; gap: 8px; color: var(--muted); font-size: 14px; }
+select, button { font: 600 14px var(--ui); color: var(--fg); background: transparent; border: 1px solid var(--line); border-radius: 4px; padding: 6px 12px; cursor: pointer; }
+select { background: #0f161b; max-width: 44vw; }
+button:hover, select:hover { border-color: var(--muted); }
+button:focus-visible, select:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+button[aria-pressed="true"] { border-color: var(--accent); color: var(--accent); }
+.hint { margin-left: auto; color: var(--muted); font-size: 13px; }
+button.icon { display: inline-grid; place-items: center; padding: 5px; width: 32px; height: 32px; box-sizing: border-box; }
+button.icon svg { width: 18px; height: 18px; }
+button.icon[hidden] { display: none; }
+#fs { margin-left: auto; }
+.page:fullscreen { background: var(--bg); width: 100%; }
+.page:-webkit-full-screen { background: var(--bg); width: 100%; }
+@media (max-width: 640px) { .hint { display: none; } }
+/* the realm map (the title screen with no chapter chosen) */
+.realm-map { position: absolute; inset: 0; background: #efe1b8; }
+.realm-map canvas { width: 100%; height: 100%; }
+.realm-node { position: absolute; width: 9.5%; aspect-ratio: 1; transform: translate(-50%, -50%); border-radius: 50%; border: 0; padding: 0; background: transparent; cursor: pointer; }
+.realm-node:focus-visible { outline: 3px solid var(--accent); outline-offset: 4px; }
+button[hidden] { display: none; }
+</style>
+<div class="page">
+  <div class="stage"><canvas id="view" width="1280" height="720" tabindex="0" aria-label="Band Adventures, Chapter 1: The Climb to the Castle. Click the objects on each island to play."></canvas><div class="note" id="note">Building the realm…</div></div>
+  <div class="bar">
+    <label for="chapter">Chapter <select id="chapter"></select></label>
+    <label for="inst">Instrument <select id="inst"></select></label>
+    <button id="map" type="button">Map</button>
+    <button id="snd" type="button" aria-pressed="true">Sound on</button>
+    <button id="restart" type="button">Restart</button>
+    <button id="fs" class="icon" type="button" aria-label="Full screen" title="Full screen" hidden><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path class="enter" d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5"/><path class="exit" d="M9 4v5H4M15 4v5h5M9 20v-5H4M15 20v-5h5" style="display:none"/></svg></button>
+  </div>
+</div>
+<script type="importmap">{ "imports": { "three": "https://cdn.jsdelivr.net/npm/three@0.187.0/build/three.module.js" } }</script>
+<script type="module">
+import * as THREE from 'three';
+window.THREE = THREE;
+const params = new URLSearchParams(location.search);

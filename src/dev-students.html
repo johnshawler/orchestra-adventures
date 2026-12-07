@@ -1,0 +1,76 @@
+<!-- Development controls for the test page only (test/index.html): choose which dummy student to test as (not a login), the stage to start at and the number of stages. -->
+<style>
+.dev { border-style: dashed; }
+.dev output { color: var(--muted); font-size: 14px; }
+.dev output.bad { color: #ffb4a2; }
+.stage, .bar { width: min(100%, calc((100vh - 142px) * 16 / 9)); }
+</style>
+<script>
+// The backend. Change its address here and nowhere else. student is the chosen test student as the backend lists them
+// ({ id, name, course_id, instrument_id, course_name, instrument_name }), null until one is chosen. With a student, each climb
+// takes its questions from the backend and saves every answer to the student's playthrough (src/backend.js, docs/backend.md).
+// getPlan: how many stages a climb has and where it starts (see src/stages.js); null leaves it to the game or a saved climb.
+window.BACKEND = { url: 'https://trainer-test.thetamusic.com/ssi/tachikawa/ostest/backend/api/', student: null, studentId: null, getPlan: () => null };
+
+(() => {
+  const KEY = 'be-test-student', bar = document.createElement('div');
+  bar.className = 'bar dev';
+  bar.innerHTML = '<label for="student">Test student <select id="student" disabled></select></label><button type="button" id="reset" hidden>Reset progress</button><output for="student"></output>'
+    + '<label for="stage" hidden>Stage <select id="stage"></select></label><label for="stages" hidden>Stages <select id="stages"></select></label>';
+  document.querySelector('.page').append(bar);
+  const sel = bar.querySelector('#student'), out = bar.querySelector('output');
+  const option = (value, text) => sel.add(new Option(text, value));
+  const say = (text, bad) => { out.textContent = text; out.classList.toggle('bad', !!bad); };
+  const choose = (u) => { BACKEND.student = u || null; BACKEND.studentId = u ? u.id : null; say(u ? `id ${u.id}` : ''); reset.hidden = !u || !new URLSearchParams(location.search).has('ch'); };
+  // what the game does with the backend (src/backend.js): questions in, each answer saved
+  addEventListener('backend', (e) => say(e.detail.text, e.detail.bad));
+  // the student's saved playthrough goes, so the next climb starts afresh; learning history stays
+  const reset = bar.querySelector('#reset');
+  reset.addEventListener('click', async () => {
+    if (!confirm(`Delete ${BACKEND.student.name}'s saved progress in Band Adventures? Their learning history stays.`)) return;
+    reset.disabled = true;
+    try { await window.LINK.reset(); location.reload(); } catch (err) { console.error('Reset:', err); say(`Could not reset (${err.message}).`, true); reset.disabled = false; }
+  });
+  option('', 'Loading…');
+
+  // The sandbox sends its Access-Control-Allow-Origin header twice, which browsers refuse. Until that is fixed there, a
+  // blocked request is tried again through johnshawler.com/band/test/relay, which passes on this one list and nothing else.
+  const get = (url) => fetch(url).catch(() => fetch('relay?url=' + encodeURIComponent(url)));
+
+  // BACKEND.ready settles once the remembered student, if any, is known
+  BACKEND.ready = get(BACKEND.url + 'users.php').then((r) => { if (!r.ok) throw new Error('HTTP ' + r.status); return r.json(); }).then((users) => {
+    const students = users.filter((u) => u.role === 'student');
+    sel.replaceChildren();
+    if (!students.length) { option('', 'None'); say('The backend answered, but it has no students to choose from.', true); return; }
+    option('', 'Choose…'); students.forEach((u) => option(u.id, u.name)); sel.disabled = false;
+    // changing chapter reloads the page, so the choice is remembered in this browser
+    let saved = null; try { saved = localStorage.getItem(KEY); } catch (e) {}
+    const find = (id) => students.find((u) => String(u.id) === id), was = find(saved);
+    if (was) { sel.value = was.id; choose(was); }
+    sel.addEventListener('change', () => {
+      // the game asks the backend once, as the page opens, so another student opens the page afresh
+      const u = find(sel.value);
+      try { u ? localStorage.setItem(KEY, u.id) : localStorage.removeItem(KEY); } catch (e) {}
+      location.reload();
+    });
+  }).catch((err) => {
+    console.error('Test students:', err); sel.replaceChildren(); option('', 'Unavailable');
+    say(`Could not load the students from ${new URL(BACKEND.url).host}. Check that the backend is running, then reload this page.`, true);
+  });
+
+  // the stage being played (choosing another reloads the climb there), and how many stages the climb has
+  const stage = bar.querySelector('#stage'), stages = bar.querySelector('#stages');
+  const reload = (key, value) => { const u = new URL(location.href); value ? u.searchParams.set(key, value) : u.searchParams.delete(key); location.href = u.toString(); };
+  addEventListener('stages', (e) => {
+    const games = new Set(e.detail.map((x) => x.game)).size;
+    stage.replaceChildren(...e.detail.map((x) => new Option(x.id, x.id)));
+    stages.replaceChildren(new Option('Automatic', '')); for (let n = games; n <= 24; n++) stages.add(new Option(n, n));
+    stages.value = new URLSearchParams(location.search).has('stages') ? e.detail.length : '';
+    stage.value = new URLSearchParams(location.search).get('stage') || e.detail[0].id; if (stage.selectedIndex < 0) stage.selectedIndex = 0;
+    stage.parentNode.hidden = stages.parentNode.hidden = false;
+  });
+  addEventListener('stagechange', (e) => { if (e.detail) stage.value = e.detail.id; });
+  stage.addEventListener('change', () => reload('stage', stage.value));
+  stages.addEventListener('change', () => reload('stages', stages.value));
+})();
+</script>

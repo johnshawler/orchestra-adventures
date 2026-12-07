@@ -1,0 +1,52 @@
+# Band Adventures
+
+**Twelve chapters, one for each unit of Band Essentials 1**
+
+A playable game grown from the High Fantasy *Band Essentials* motion graphic. Each chapter is a climb up a landmark on a stair of floating islands, and each island holds one exercise from the course's games, in turn: Read Rhythms, Fingering Trainer, Write Notes, Read Notes and Terms & Symbols (and Key Signatures from Chapter 7), three times round. Reaching the top plays the chapter's own summit scene (the camera turns to the next chapter's landmark on the horizon; Enter skips it), then the movie's ending.
+
+## Chapters
+
+The site opens on a map of the realm: pick a landmark to climb its chapter, or open one directly with `?ch=<n>`. The Map button in the bar goes back to the map. Every chapter is open from the start, and the map shows your best result in each for the chosen instrument.
+
+| Chapter | Unit | Landmark | New in this unit |
+| --- | --- | --- | --- |
+| 1. The Climb to the Castle | 1 | Mountain citadel | First notes; Unit 1 terms |
+| 2. The Great Tree | 2 | Giant hollow tree | Two new notes per instrument; rests in the rhythms; sharp, flat, natural, time signature |
+| 3. The Lighthouse at Cloud's End | 3 | Sea-stack lighthouse | One new note per instrument; beamed eighth-note pairs; key signature, half note, half rest. The lamp's beams turn in time with each rhythm and flash on its notes. |
+| 4. The Crystal Spire | 4 | Crystal spire on a frozen lake | One new note per instrument (F♯ for alto sax); more eighths; whole note, whole rest, breath mark. Each right answer grows a ringing crystal on the spire. |
+| 5. The Falls of Echo | 5 | Cliff beside great waterfalls | New notes per instrument (B♭ and high F for alto sax); 2/4 time; fermata, pick-up note. On the fermata question the falls stop in mid-air. |
+| 6. The Deep Mine | 6 | Cavern round a pillar of ore | Low notes (D, E, F for alto sax); 3/4 time; forte, mezzo forte, piano, eighth note, beam. The cave brightens island by island; forte answers boom and piano answers whisper. |
+| 7. The Twin Towers | 7 | Low tower and high tower | High F♯ for alto sax; tied notes; allegro, moderato, andante. Adds the sixth game, Key Signatures (G and C), so the climb has 18 islands. Both tower bells ring F♯ in octaves. |
+| 8. The Sky Harbour | 8 | Airship mooring spire | High G for alto sax; tied notes in 3/4; crescendo, diminuendo. The sails swell on the crescendo question and fall slack on the diminuendo. |
+| 9. The Clocktower | 9 | Giant clockwork tower | C♯ for alto sax; dotted halves; measure number, tie, dotted half note, dotted quarter note. Key Signatures adds D major. The gears turn and click in time with each rhythm. |
+| 10. The Storm Peak | 10 | Lightning-struck mountain | Low C for alto sax; tied notes and dotted quarters in 2/4, with accents; accent, first ending, second ending. Lightning strikes on every accented note; the storm clears at the summit. |
+| 11. The Dragon's Roost | 11 | Volcano with a dragon's nest | High A and B for alto sax; tied notes and dotted quarters in 3/4; D.C. al Fine, slur. Key Signatures adds F major. The dragon circles the peak in slur-shaped arcs and settles on its nest at the summit. |
+| 12. The Star Observatory | 12 | Observatory above the clouds | High C for alto sax; tied notes, dotted quarters and eighth rests in 4/4; eighth rest. Right answers light stars that form a staff across the sky; at the summit the earlier landmarks light up round the horizon. |
+
+From Chapter 2 on, each game's three exercises use two of the unit's new notes (or terms) and one from earlier units. Chapters are defined in `src/chapters.js`; a chapter's scenery lives in its own file (`src/scene-*.js`). Notes come from each instrument's fingering data in the staging repo: `python3 src/gen-units.py <staging repo> src/units-data.json`.
+
+The release number shows in the top-left corner of the game (v7 and up). It is the `VERSION` constant at the top of `src/realm-game.js`; add one for every release to the public site.
+
+Results are percentages: each game's percentage covers its three exercises, and the final result is the average of the games (five, or six from Chapter 7 when Key Signatures joins). Every note the game plays is at concert pitch for the chosen instrument, so it sits in the B-flat of the music.
+
+Play it at https://johnshawler.github.io/band-adventures/ or https://johnshawler.com/band/
+
+## How it is built
+
+- `index.html` is the whole game: one page, three.js from jsDelivr, fonts from Google Fonts, sound synthesized in the browser.
+- `src/` holds the parts `index.html` is assembled from:
+  - `realm-head.html`: page markup and styles
+  - `kits.js`: the stage (rendering) and sound kits from the original animation
+  - `realm-game.js`: the world (the island stair, the mountain), the game props, wisp, camera and ending
+  - `finale.js`: the twelve chapter finishes, one per chapter, played when a climb ends
+  - `realm-play.js`: the game rules, input and painted HUD
+  - `realm-tail.js`: the render loop and controls
+  - `level1-data.json`: each instrument's Level 1 notes and fingerings
+- After editing anything in `src/`, run `python3 build.py` to rebuild `index.html`.
+- To release, run `python3 release.py "What changed for the player"`. It adds one to `VERSION`, rebuilds, commits, pushes, and waits until both addresses serve the new version.
+- johnshawler.com/band/ is the Cloudflare Worker in `deploy/johnshawler-com/`. It passes through the GitHub Pages build, so releases need no redeploy; run `npx wrangler deploy` in that folder only when the Worker's own code changes.
+- The course backend is described in [docs/backend.md](docs/backend.md). On the test page, choosing a test student makes each climb take its questions from the backend (the chapter is the course level) and save every answer to that student's playthrough; a climb left part-way picks up where it stopped. The connection is `src/backend.js`, and the game's side of it (which question goes on which island) is in `src/realm-play.js`. Reset progress on the test page deletes the student's saved playthrough; their learning history stays.
+- Backend work happens on the `test` branch and shows at https://johnshawler.com/band/test/. Publish it with `python3 publish-test.py "What changed"`. Merge `test` into `main`, then release, to bring it to the real game.
+- Both scripts add each published change to the [project board](https://github.com/users/johnshawler/projects/1): In Progress while it is only on the test page, Done once it is in the real game.
+
+URL options: `?size=1920x1080` renders at a higher resolution (default 1280x720); `?shadow=4096` uses a sharper shadow map.
