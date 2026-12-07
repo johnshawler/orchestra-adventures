@@ -14,9 +14,9 @@ CHAPTERS.forEach((c) => { const o = document.createElement('option'); o.value = 
 chSel.addEventListener('change', () => { const u = new URL(location.href); u.searchParams.set('ch', chSel.value); location.href = u.toString(); });
 bMap.addEventListener('click', () => { const u = new URL(location.href); u.searchParams.delete('ch'); location.href = u.toString(); });
 if (MAP) {
-  let saved = {}; try { saved = JSON.parse(localStorage.getItem('be-realm-l1') || '{}') || {}; } catch (e) {}
+  let saved = {}; try { saved = JSON.parse(localStorage.getItem('orchestra-realm') || '{}') || {}; } catch (e) {}
   INST.forEach((i) => { const o = document.createElement('option'); o.value = i.key; o.textContent = i.name; sel.append(o); });
-  sel.value = INST.some((i) => i.key === saved.inst) ? saved.inst : 'saxophone';
+  sel.value = INST.some((i) => i.key === saved.inst) ? saved.inst : 'violin';
   chSel.insertBefore(Object.assign(document.createElement('option'), { value: '', textContent: 'Choose…' }), chSel.firstChild); chSel.value = '';
   bMap.hidden = true; bSnd.hidden = true; bRestart.hidden = true; noteEl.hidden = true;
   showRealmMap(document.querySelector('.stage'), sel);
@@ -90,7 +90,7 @@ if (!MAP) try {
   // GitHub Pages lets browsers keep a page for ten minutes; if a newer release is up, fetch it and reload once
   if (/github\.io$/.test(location.hostname)) {
     fetch(location.href.split('#')[0], { cache: 'reload' }).then((r) => r.text()).then((src) => {
-      const m = src.match(/const VERSION = (\d+);/), v = m ? +m[1] : 0, key = 'be-realm-reloaded';
+      const m = src.match(/const VERSION = (\d+);/), v = m ? +m[1] : 0, key = 'orchestra-realm-reloaded';
       let tried = null; try { tried = sessionStorage.getItem(key); } catch (e) {}
       if (v > window.GAME_VERSION && tried !== String(v)) { try { sessionStorage.setItem(key, String(v)); } catch (e) {} location.reload(); }
     }).catch(() => {});

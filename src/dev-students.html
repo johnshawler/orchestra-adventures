@@ -13,7 +13,7 @@
 window.BACKEND = { url: 'https://trainer-test.thetamusic.com/ssi/tachikawa/ostest/backend/api/', student: null, studentId: null, getPlan: () => null };
 
 (() => {
-  const KEY = 'be-test-student', bar = document.createElement('div');
+  const KEY = 'orchestra-test-student', bar = document.createElement('div');
   bar.className = 'bar dev';
   bar.innerHTML = '<label for="student">Test student <select id="student" disabled></select></label><button type="button" id="reset" hidden>Reset progress</button><output for="student"></output>'
     + '<label for="stage" hidden>Stage <select id="stage"></select></label><label for="stages" hidden>Stages <select id="stages"></select></label>';
@@ -27,22 +27,23 @@ window.BACKEND = { url: 'https://trainer-test.thetamusic.com/ssi/tachikawa/ostes
   // the student's saved playthrough goes, so the next climb starts afresh; learning history stays
   const reset = bar.querySelector('#reset');
   reset.addEventListener('click', async () => {
-    if (!confirm(`Delete ${BACKEND.student.name}'s saved progress in Band Adventures? Their learning history stays.`)) return;
+    if (!confirm(`Delete ${BACKEND.student.name}'s saved progress in Orchestra Adventures? Their learning history stays.`)) return;
     reset.disabled = true;
     try { await window.LINK.reset(); location.reload(); } catch (err) { console.error('Reset:', err); say(`Could not reset (${err.message}).`, true); reset.disabled = false; }
   });
   option('', 'Loading…');
 
   // The sandbox sends its Access-Control-Allow-Origin header twice, which browsers refuse. Until that is fixed there, a
-  // blocked request is tried again through johnshawler.com/band/test/relay, which passes on this one list and nothing else.
+  // blocked request is tried again through johnshawler.com/orchestra/test/relay, which passes on this one list and nothing else.
   const get = (url) => fetch(url).catch(() => fetch('relay?url=' + encodeURIComponent(url)));
 
   // BACKEND.ready settles once the remembered student, if any, is known
   BACKEND.ready = get(BACKEND.url + 'users.php').then((r) => { if (!r.ok) throw new Error('HTTP ' + r.status); return r.json(); }).then((users) => {
-    const students = users.filter((u) => u.role === 'student');
+    // the students of an Orchestra course (all students if there are none, so the page can still be tried)
+    const all = users.filter((u) => u.role === 'student'), strings = all.filter((u) => /orchestra/i.test(u.course_name || '')), students = strings.length ? strings : all;
     sel.replaceChildren();
     if (!students.length) { option('', 'None'); say('The backend answered, but it has no students to choose from.', true); return; }
-    option('', 'Choose…'); students.forEach((u) => option(u.id, u.name)); sel.disabled = false;
+    option('', 'Choose…'); students.forEach((u) => option(u.id, `${u.name} (${u.course_name || 'no course'}, ${u.instrument_name || 'no instrument'})`)); sel.disabled = false;
     // changing chapter reloads the page, so the choice is remembered in this browser
     let saved = null; try { saved = localStorage.getItem(KEY); } catch (e) {}
     const find = (id) => students.find((u) => String(u.id) === id), was = find(saved);

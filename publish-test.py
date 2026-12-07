@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Publish the test branch to johnshawler.com/band/test/ (the real game at /band/ is not touched).
+"""Publish the test branch to johnshawler.com/orchestra/test/ (the real game at /orchestra/ is not touched).
 
     python3 publish-test.py "What changed" ["extra commit message paragraph" ...]
 
@@ -10,7 +10,7 @@ import os, subprocess, sys, time
 import board
 from release import HERE, build, fetch, git, read
 
-URL, PAGE = 'https://johnshawler.com/band/test/', os.path.join('deploy', 'test-page', 'src', 'page.html')
+URL, PAGE = 'https://johnshawler.com/orchestra/test/', os.path.join('deploy', 'test-page', 'src', 'page.html')
 
 
 def main():

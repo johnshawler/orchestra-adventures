@@ -7,31 +7,31 @@ function createGame(E) {
   const fromStep = (step, acc = 0) => { const L = 'CDEFGAB'[((step % 7) + 7) % 7], oct = Math.floor(step / 7); return parseNote(L + (acc < 0 ? 'b' : acc > 0 ? '#' : '') + oct); };
   const pretty = (n) => n.letter + (n.acc < 0 ? '♭' : n.acc > 0 ? '♯' : '');
   const sci = (n) => pretty(n) + n.oct;
-  const BOTTOM = { treble: 30, bass: 18 };
+  const BOTTOM = { treble: 30, alto: 24, bass: 18 };
   const pOf = (n, clef) => (n.step - BOTTOM[clef]) / 2;
   const shuffle = (a) => { a = a.slice(); for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; } return a; };
   const hold = (i) => T.arrive[i] + 0.25 * (T.leave[i] - T.arrive[i]);
   const world = (obj, x = 0, y = 0, z = 0) => { obj.updateWorldMatrix(true, false); return obj.localToWorld(new THREE.Vector3(x, y, z)); };
 
   // ---------------------------------------------------------------- saved progress (this browser only)
-  const KEY = 'be-realm-l1';
+  const KEY = 'orchestra-realm';
   let saved = {};
   try { saved = JSON.parse(localStorage.getItem(KEY) || '{}') || {}; } catch (e) { saved = {}; }
   const persist = () => { try { localStorage.setItem(KEY, JSON.stringify(saved)); } catch (e) {} };
 
   // ---------------------------------------------------------------- state
   const st = {
-    inst: INST.find((i) => i.key === (saved.inst || 'saxophone')) || INST[0],
+    inst: INST.find((i) => i.key === (saved.inst || 'violin')) || INST[0],
     tallies: [], stopRes: [], skipped: [], stop: 0, q: 0, res: [], msg: '', msgKind: '', btns: [], hover: -1,
     captionAt: -9, events: [], fly: null, sub: null, bpm: saved.bpm || 80, flash: 0,
   };
   const pool = () => st.inst.notes.map(parseNote);                  // every note this chapter uses
   const freshPool = () => st.inst.fresh.map(parseNote), reviewPool = () => st.inst.review.map(parseNote);
-  // written-to-sounding shift in semitones (B-flat, E-flat and F instruments; bass sounds an octave down, bells two up)
-  const TRANSPOSE = { saxophone: -9, tenorsaxophone: -14, clarinet: -2, trumpet: -2, euphonium: -14, fhorn: -7, bbhorn: -7, dhorn: -7, electricbass: -12, bells: 24 };
+  // written-to-sounding shift in semitones: the double bass sounds an octave below its written notes
+  const TRANSPOSE = { doublebass: -12 };
   const NAMES = ['C', 'Db', 'D', 'Eb', 'E', 'F', 'Gb', 'G', 'Ab', 'A', 'Bb', 'B'];
   const concert = (n) => { let m = n.midi + (TRANSPOSE[st.inst.key] || 0); while (m < 43) m += 12; while (m > 96) m -= 12; return NAMES[m % 12] + (Math.floor(m / 12) - 1); };
-  const TONIC = () => (st.inst.clef === 'bass' ? 'Bb3' : 'Bb4');            // the rhythm's sounding note: the key note of the music
+  const TONIC = () => ({ bass: 'D3', alto: 'D4' }[st.inst.clef] || 'D5');   // the rhythm's sounding note: D, the strings' home key
   G.summaryFade = 0;
 
   // ---------------------------------------------------------------- sound: the movie's kit, played live
@@ -142,8 +142,8 @@ function createGame(E) {
       if (!q || q.activity !== KINDS[g]) return null;
       if (g === 0) return rhythmOf(q);
       if (g === 4) return termOf(q.term);
-      const n = parseNote(q.note);
-      return g === 1 && (!st.inst.family || st.inst.fing[n.midi] == null) ? null : n;
+      const n = parseNote(String(q.note).replace(/^([A-G])s(?=-?\d$)/, '$1#'));   // the backend writes F♯4 as Fs4
+      return g === 1 && !spotsFor(n).length ? null : n;
     } catch (e) { return null; }
   }
   // put a question set on the islands not yet played in this climb; sets[g][r] is game g's question for round r
@@ -534,47 +534,46 @@ function createGame(E) {
   function nextRhythm() { const s = st.sub; if (!s || s.kind !== 'rhythm' || s.phase !== 'result') return; finishStop(); }
 
   // ---------------------------------------------------------------- 2. Fingering Trainer
-  const KX = 1.38, COL = [0.7, 0.42, 0.14, -0.22, -0.5, -0.78];
-  const LAYOUTS = {
-    sax: () => ({ multi: true, plate: [0.46, 1.84], gems: [...[21, 20, 19, 18, 17, 16].map((b, k) => ({ bit: b, x: 0, y: COL[k], label: ['L1', 'L2', 'L3', 'R1', 'R2', 'R3'][k] })), { bit: 3, x: -0.46, y: 0.78, label: 'Octave', small: true, lx: -0.46, ly: 0.55 }, { bit: 12, x: 0.5, y: -0.84, label: 'Low C', small: true, lx: 0.84, ly: -0.84 }] }),
-    clarinet: () => ({ multi: true, plate: [0.46, 1.84], gems: [...[4, 6, 7, 13, 17, 18].map((b, k) => ({ bit: b, x: 0, y: COL[k], label: ['L1', 'L2', 'L3', 'R1', 'R2', 'R3'][k] })),
-      { bit: 3, x: -0.46, y: 0.78, label: 'Reg', small: true, lx: -0.46, ly: 0.58 }, { bit: 5, x: -0.46, y: 0.3, label: 'Thumb', small: true, lx: -0.46, ly: 0.1 },
-      { bit: 1, x: 0.5, y: 0.86, label: 'A', small: true, lx: 0.72, ly: 0.86 }, { bit: 2, x: 0.5, y: 0.6, label: 'G♯', small: true, lx: 0.74, ly: 0.6 },
-      { bit: 15, x: -0.46, y: -0.2, label: 'L pinky', small: true, lx: -0.5, ly: -0.42 }, { bit: 22, x: 0.5, y: -0.84, label: 'R pinky', small: true, lx: 0.86, ly: -0.84 }] }),
-    flute: () => ({ multi: true, plate: [0.46, 1.84], gems: [...[12, 11, 10, 9, 8, 7].map((b, k) => ({ bit: b, x: 0, y: COL[k], label: ['L1', 'L2', 'L3', 'R1', 'R2', 'R3'][k] })),
-      { bit: 13, x: -0.46, y: 0.56, label: 'Thumb', small: true, lx: -0.46, ly: 0.34 }, { bit: 1, x: 0.5, y: 0.0, label: 'G♯', small: true, lx: 0.74, ly: 0.0 }, { bit: 6, x: 0.5, y: -0.8, label: 'E♭', small: true, lx: 0.74, ly: -0.8 }] }),
-    valves: () => ({ multi: true, plate: [1.5, 1.2], gems: [...(st.inst.key === 'dhorn' ? [{ bit: 4, x: -0.55, y: 0.38, label: 'Trigger', lx: -0.12, ly: 0.38 }] : []),
-      ...[1, 2, 3].map((b, k) => ({ bit: b, x: (k - 1) * 0.45, y: -0.12, big: true, label: String(k + 1), lx: (k - 1) * 0.45, ly: -0.46 }))], note: 'No gems lit means open.' }),
-    slide: () => ({ multi: false, plate: [0.46, 1.84], gems: [1, 2, 3, 4, 5, 6, 7].map((p) => ({ val: 1 << p, x: 0, y: 0.78 - (p - 1) * 0.26, label: ['1st', '2nd', '3rd', '4th', '5th', '6th', '7th'][p - 1], small: true, lx: 0.44, ly: 0.78 - (p - 1) * 0.26 })) }),
-    bass: () => ({ multi: false, plate: [1.5, 1.84], heads: [['E', -0.5], ['A', -0.17], ['D', 0.16], ['G', 0.49]], gems: [].concat(...[1, 2, 3, 4].map((s) => [0, 1, 2, 3, 4].map((f) => ({ val: s + 4 * f, x: -0.5 + (s - 1) * 0.33, y: 0.56 - f * 0.32, small: true, label: s === 1 ? (f ? String(f) : 'Open') : '', lx: -0.86, ly: 0.56 - f * 0.32 })))) }),
-    bells: () => {
-      const ms = pool().map((n) => n.midi), lo = Math.min(...ms) - 2, hi = Math.max(...ms) + 3, names = ['C', 'C♯', 'D', 'E♭', 'E', 'F', 'F♯', 'G', 'G♯', 'A', 'B♭', 'B'], gems = []; let x = 0;
-      for (let m = lo; m <= hi; m++) { const sharp = [1, 3, 6, 8, 10].includes(m % 12); if (!sharp) x++; gems.push({ val: m, x: sharp ? x - 0.5 : x, y: sharp ? 0.3 : -0.25, small: true, label: sharp ? '' : names[m % 12], lx: null, ly: -0.52 }); }
-      const w = x + 1; gems.forEach((g) => { g.x = (g.x - w / 2) * 0.27; if (g.label) g.lx = g.x; });
-      return { multi: false, plate: [w * 0.27 + 0.2, 1.4], gems };
-    },
+  // A fingerboard in first position, seen from the scroll: the four strings from low to high, each with a gem for the open
+  // string and one for each finger spot (semitones above the open string). The player touches one gem: the string and finger
+  // that play the note. Any spot that sounds the written note is right (A on the violin is the open A string or 4 on D).
+  const KX = 1.38;
+  const SPOTS = {
+    violin: [[0, 'Open'], [2, '1'], [3, 'Low 2'], [4, 'High 2'], [5, '3'], [7, '4']],
+    viola: [[0, 'Open'], [2, '1'], [3, 'Low 2'], [4, 'High 2'], [5, '3'], [7, '4']],
+    cello: [[0, 'Open'], [2, '1'], [3, '2'], [4, '3'], [5, '4']],
+    doublebass: [[0, 'Open'], [2, '1'], [3, '2'], [4, '4'], [5, 'III 1'], [6, 'III 2'], [7, 'III 4']],
   };
+  const spotsOf = () => SPOTS[st.inst.key] || SPOTS.violin;
+  const openOf = () => (st.inst.tuning || []).map(parseNote);
+  // every [string, offset] that plays note n on this instrument
+  const spotsFor = (n) => { const out = []; openOf().forEach((o, s) => spotsOf().forEach(([off]) => { if (o.midi + off === n.midi) out.push([s, off]); })); return out.sort((a, b) => a[1] - b[1]); };
+  const spotName = ([s, off]) => `${off ? `finger ${spotsOf().find((x) => x[0] === off)[1]}` : 'open'} on the ${pretty(openOf()[s])} string`;
   function buildKeys() {
     clear(R2.keysG); clear(R2.plText); R2.gems = [];
     text(R2.plText, st.inst.name, 0, 0, 0.065, { height: 0.27, face: CINZEL, maxW: 1.9 });
-    const L = LAYOUTS[st.inst.family](); R2.layout = L;
+    const opens = openOf(), spots = spotsOf(), SX = 0.3, x0 = -0.45, yOf = (off) => 0.6 - off * 0.19;
+    R2.layout = { multi: false };
     const kg = group(R2.keysG, KX, 0, 0);
-    add(kg, K.roundedBox(L.plate[0], L.plate[1], 0.03, 0.05, 2), M.stoneDark, 0, 0, 0.012, { cast: false });
-    (L.heads || []).forEach(([s, x]) => text(kg, s, x, 0.8, 0.03, { height: 0.13, face: CINZEL, color: '#ffe2a0' }));
-    const GEM = (r) => { const s = new THREE.CylinderGeometry(r * 0.48, r * 0.8, 0.06, 8); s.rotateX(Math.PI / 2); return s; };
-    L.gems.forEach((gd, idx) => {
-      const r = gd.big ? 0.2 : gd.small ? 0.11 : 0.155;
-      const k = group(kg, gd.x, gd.y, 0.05);
+    add(kg, K.roundedBox(1.5, 1.84, 0.03, 0.05, 2), M.stoneDark, 0, 0, 0.012, { cast: false });
+    add(kg, box(1.32, 0.05, 0.03), M.gold, 0, 0.5, 0.03, { cast: false });   // the nut
+    opens.forEach((o, s) => {
+      const x = x0 + s * SX;
+      add(kg, box(0.018 + 0.006 * (3 - s), 1.4, 0.02), M.gold, x, -0.2, 0.035, { cast: false });   // the string, thicker for the low ones
+      text(kg, pretty(o), x, 0.8, 0.03, { height: 0.13, face: CINZEL, color: '#ffe2a0' });
+    });
+    const GEM = (r) => { const g = new THREE.CylinderGeometry(r * 0.48, r * 0.8, 0.06, 8); g.rotateX(Math.PI / 2); return g; };
+    opens.forEach((o, s) => spots.forEach(([off, label]) => {
+      const r = 0.1, idx = R2.gems.length, x = x0 + s * SX, y = yOf(off), k = group(kg, x, y, 0.05);
       add(k, cylZ(r, 0.03, 10), M.gold, 0, 0, -0.01, { cast: false });
       const pearl = glowing(C.pearl, 0.25, { rough: 0.2, tint: 0.92, facet: true }); add(k, GEM(r), pearl, 0, 0, 0.03, { cast: false });
-      pickable(add(k, cylZ(r * 1.25, 0.1, 8), M.hit, 0, 0, 0.05, { cast: false }), { kind: 'gem', idx });
-      if (gd.label) { const lx = gd.lx != null ? gd.lx - gd.x : r + 0.17, ly = gd.ly != null ? gd.ly - gd.y : 0, onPlate = Math.abs(gd.x + lx) < L.plate[0] / 2 - 0.04 && Math.abs(gd.y + ly) < L.plate[1] / 2 - 0.04;
-        text(k, gd.label, lx, ly, 0.0, { height: gd.small || gd.big ? 0.12 : 0.13, face: CINZEL, color: onPlate ? '#ffe2a0' : C.ink }); }
-      R2.gems.push({ gd, k, pearl, on: false });
-    });
+      pickable(add(k, cylZ(r * 1.4, 0.1, 8), M.hit, 0, 0, 0.05, { cast: false }), { kind: 'gem', idx });
+      if (s === 0) text(k, label, -0.95 - x, 0, 0.0, { height: 0.11, face: CINZEL, color: C.ink });
+      R2.gems.push({ gd: { s, off, midi: o.midi + off }, k, pearl, on: false });
+    }));
   }
   function setupFinger() {
-    if (!st.inst.family) { clear(R2.keysG); clear(R2.noteG); clear(R2.clefG); clear(R2.plText); text(R2.plText, st.inst.name, 0, 0, 0.065, { height: 0.27, face: CINZEL, maxW: 1.9 }); skipStop(`The course data has no fingering chart for ${st.inst.name} yet, so this island is skipped.`); return; }
+    if (!st.inst.tuning) { clear(R2.keysG); clear(R2.noteG); clear(R2.clefG); clear(R2.plText); text(R2.plText, st.inst.name, 0, 0, 0.065, { height: 0.27, face: CINZEL, maxW: 1.9 }); skipStop(`The game has no fingerboard for ${st.inst.name} yet, so this island is skipped.`); return; }
     buildKeys(); clear(R2.clefG); putClef(R2.sf, st.inst.clef, R2.clefG);
     st.sub = { kind: 'finger', seq: st.seqs.finger }; newFinger();
   }
@@ -590,34 +589,26 @@ function createGame(E) {
     const s = st.sub, n = s.seq[st.q]; s.n = n; s.locked = false;
     clear(R2.noteG); s.nm = writeNote(R2.noteG, R2.sf, st.inst.clef, n, 8.2, 'w');
     R2.gems.forEach((g) => { g.on = false; tintTo(g.pearl, C.lit); set(g.pearl, 0); });
-    say(`Show the fingering for ${sci(n)}: touch each gem you would press${R2.layout.note ? '. ' + R2.layout.note : ''}`);
+    say(`Which string and finger play ${sci(n)}? Touch its spot on the fingerboard, then Check.`);
   }
   function touchGem(idx) {
     const s = st.sub; if (!s || s.kind !== 'finger' || s.locked) return;
-    const L = R2.layout, g = R2.gems[idx];
-    if (L.multi) g.on = !g.on; else R2.gems.forEach((o) => { o.on = o === g ? !o.on : false; });
-    R2.gems.forEach((o) => set(o.pearl, o.on ? 1 : 0));
+    const g = R2.gems[idx];
+    R2.gems.forEach((o) => { o.on = o === g ? !o.on : false; set(o.pearl, o.on ? 1 : 0); });
     wispTo(world(g.k, 0.16, -0.02, 0.18), 0.22, 0.08);
-    snd.chime(['D6', 'F6', 'G6', 'Bb6', 'C6', 'Eb6', 'A5'][idx % 7], 0.1);
-  }
-  function wantSet(target) {
-    const L = R2.layout, f = st.inst.family;
-    if (L.multi) return R2.gems.map((g) => !!(target & (1 << g.gd.bit)));
-    if (f === 'slide') return R2.gems.map((g) => g.gd.val === target);
-    if (f === 'bass') { const d = target <= 0x14 ? (target - 1) % 4 + 1 + 4 * Math.floor((target - 1) / 4) : 4 + 4 * (target - 16); return R2.gems.map((g) => g.gd.val === d); }
-    if (f === 'bells') { let m = null; for (let b = 0; b < 32; b++) if ((target >>> b) & 1) { m = b === 31 ? 53 : 54 + b; break; } return R2.gems.map((g) => g.gd.val === m); }
-    return R2.gems.map(() => false);
+    audio(); if (g.on) snd.pluck(concert({ midi: g.gd.midi }), 0.5, 0.12);
   }
   function checkFinger() {
     const s = st.sub; if (!s || s.kind !== 'finger' || s.locked) return;
     s.locked = true; audio();
-    const want = wantSet(st.inst.fing[s.n.midi]), ok = R2.gems.every((g, i) => g.on === want[i]);
+    const want = R2.gems.map((g) => g.gd.midi === s.n.midi), pick = R2.gems.findIndex((g) => g.on), ok = pick >= 0 && want[pick];
     st.stopRes[st.stop] = ok; mark(ok ? 1 : 0);
     R2.gems.forEach((g, i) => { if (want[i]) { tintTo(g.pearl, C.good); set(g.pearl, 1); } else if (g.on) { tintTo(g.pearl, C.bad); set(g.pearl, 1); } });
     tintTo(s.nm.userData.mat, ok ? C.lit : C.bad); set(s.nm.userData.mat, ok ? 1 : 0);
     snd.horn(concert(s.n)); ok ? snd.right() : snd.wrong();
-    say(ok ? 'Correct fingering!' : 'Not quite. The green gems show the fingering.', ok ? 'good' : 'bad');
-    s.waitNext = true; at(ok ? 1.3 : 2.6, () => { if (st.sub === s && s.waitNext) nextFinger(); });
+    const where = spotsFor(s.n).map(spotName).join(' or ');
+    say(ok ? `Correct: ${where}.` : `Not quite. ${sci(s.n)} is ${where}: the green gem${want.filter(Boolean).length > 1 ? 's' : ''}.`, ok ? 'good' : 'bad');
+    s.waitNext = true; at(ok ? 1.5 : 2.8, () => { if (st.sub === s && s.waitNext) nextFinger(); });
   }
   function nextFinger() { const s = st.sub; if (!s || !s.waitNext) return; s.waitNext = false; finishStop(); }
 
@@ -772,12 +763,12 @@ function createGame(E) {
     const dyn = R5.dyn, sf = R5.sf, ink = M.ink; clear(dyn);
     const hl = inkLit(); R5.hlMats = [hl];
     const N = (n) => parseNote(n);
-    const clefOf = term === 'Bass clef' ? 'bass' : 'treble';
-    if (term !== 'Treble clef' && term !== 'Bass clef') putClef(sf, 'treble', dyn, ink);
+    if (term !== 'Treble clef' && term !== 'Bass clef' && term !== 'Alto clef') putClef(sf, 'treble', dyn, ink);
     const LIT = (o) => Object.assign({ color: '#d9560a', glow: 0.9 }, o);
     const ctxNotes = (list) => list.forEach(([n, su, kind]) => writeNote(dyn, sf, 'treble', N(n), su, kind, ink));
     switch (term) {
       case 'Treble clef': putClef(sf, 'treble', dyn, hl); ctxNotes([['G4', 9, 'q'], ['B4', 12.5, 'h'], ['D5', 16, 'h']]); break;
+      case 'Alto clef': putClef(sf, 'alto', dyn, hl); [['D4', 9, 'q'], ['F4', 12.5, 'h'], ['A4', 16, 'h']].forEach(([n, su, k]) => writeNote(dyn, sf, 'alto', N(n), su, k, ink)); break;
       case 'Bass clef': putClef(sf, 'bass', dyn, hl); [['D3', 9, 'q'], ['F3', 12.5, 'h'], ['A3', 16, 'h']].forEach(([n, su, k]) => writeNote(dyn, sf, 'bass', N(n), su, k, ink)); break;
       case 'Staff': for (let k = 0; k < 5; k++) add(dyn, box(4.3, 0.035, 0.012, 2.15, 0, 0.008), hl, sf.x0, sf.y0 + k * U, 0, { cast: false }); break;
       case 'Bar line': ctxNotes([['G4', 7, 'h'], ['B4', 10.2, 'h'], ['A4', 16, 'w']]); sf.put('barline', 13, 0, hl, dyn); break;
@@ -855,9 +846,9 @@ function createGame(E) {
 
   // ---------------------------------------------------------------- 6. Key Signatures (Units 7-12): name the key the signature shows
   const KEYSIGS = { C: [], G: [['F', 1]], D: [['F', 1], ['C', 1]], F: [['B', -1]] };
-  const KEYPOS = { treble: { F: 4, C: 2.5, B: 2 }, bass: { F: 3, C: 1.5, B: 1 } };
+  const KEYPOS = { treble: { F: 4, C: 2.5, B: 2 }, alto: { F: 3.5, C: 2, B: 1.5 }, bass: { F: 3, C: 1.5, B: 1 } };
   const KEYWHY = { C: 'No sharps or flats is C major.', G: 'One sharp, F♯, is G major.', D: 'Two sharps, F♯ and C♯, is D major.', F: 'One flat, B♭, is F major.' };
-  const TONICW = { treble: { C: 'C5', G: 'G4', D: 'D5', F: 'F4' }, bass: { C: 'C3', G: 'G2', D: 'D3', F: 'F2' } };
+  const TONICW = { treble: { C: 'C5', G: 'G4', D: 'D5', F: 'F4' }, alto: { C: 'C4', G: 'G3', D: 'D4', F: 'F3' }, bass: { C: 'C3', G: 'G2', D: 'D3', F: 'F2' } };
   // three keys, never the same one twice in a row
   function keySeq() { if (!CH.keys) return []; const out = []; while (out.length < 3) { const c = CH.keys.filter((x) => x !== out[out.length - 1]); out.push(c[Math.floor(Math.random() * c.length)]); } return out; }
   function setupKeys() { st.sub = { kind: 'keys', seq: st.seqs.keys }; newKey(); }
@@ -970,7 +961,7 @@ function createGame(E) {
   // everything the captions show during Read Rhythms: they are drawn again only when this changes
   function hudKey(t) {
     const s = st.sub, busy = s && s.phase !== 'ready' && s.phase !== 'result';
-    return [st.stop, st.reach, st.hover, st.bpm, st.msg, st.msgKind, t < st.captionAt + 2.8 ? t : '', s && s.phase, busy ? Math.floor((now() - s.t0) / s.beat) : '', finalPct(), st.stopRes].join('|');
+    return [st.stop, st.reach, st.hover, st.bpm, st.msg, st.msgKind, st.inst.key, BK.on, t < st.captionAt + 2.8 ? t : '', s && s.phase, busy ? Math.floor((now() - s.t0) / s.beat) : '', finalPct(), st.stopRes].join('|');
   }
   function drawHud(ctx, t, W, H, { TITLE, OPEN_LINE, VERSION }) {
     st.btns = [];
@@ -1024,7 +1015,7 @@ function createGame(E) {
     if (G.mode === 'title') {
       strip(OPEN_LINE, TITLE, 1);
       ctx.font = `700 ${H * 0.026}px "Alegreya"`; ctx.textAlign = 'center'; ctx.fillStyle = '#ffe9bc';
-      ctx.fillText(`Unit ${CH.unit} · ${st.inst.name} · ${st.inst.review.length ? 'new notes' : 'notes'} ${freshPool().map(pretty).join(', ')}`, W / 2, H * 0.62);
+      ctx.fillText(BK.on ? `Level ${CH.n} · ${st.inst.name} · questions from the course` : `Level ${CH.unit} · ${st.inst.name} · ${st.inst.review.length ? 'new notes' : 'notes'} ${freshPool().map(pretty).join(', ')}`, W / 2, H * 0.62);
       row([{ label: 'Begin', fn: begin }], H * 0.53, W / 2, 1.5);
       const best = (saved.bestPct || {})[bestKey()];
       if (best && best.some((b) => b != null)) { ctx.font = `700 ${H * 0.022}px "Alegreya"`; ctx.fillStyle = '#d8cfdf'; ctx.fillText('Best: ' + GAMES.map((g, i) => `${g.name} ${best[i] == null ? '–' : best[i] + '%'}`).join(' · '), W / 2, H * 0.665); }

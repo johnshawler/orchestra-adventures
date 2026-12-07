@@ -1,4 +1,4 @@
-// johnshawler.com/band/test/: the game with the development controls, built from the test branch into page.html.
+// johnshawler.com/orchestra/test/: the game with the development controls, built from the test branch into page.html.
 import page from './page.html';
 // The test backend's users list, passed on while the sandbox sends a header browsers refuse (see src/dev-students.html).
 // Only this exact address, only reading, and nothing of the visitor's request is sent along.
@@ -8,14 +8,14 @@ const send = (status, type, body, more = {}) => new Response(body, { status, hea
 export default {
   async fetch(request) {
     const url = new URL(request.url);
-    if (url.pathname === '/band/test') return Response.redirect(url.origin + '/band/test/' + url.search, 301);
+    if (url.pathname === '/orchestra/test') return Response.redirect(url.origin + '/orchestra/test/' + url.search, 301);
     if (request.method !== 'GET' && request.method !== 'HEAD') return send(405, 'text/plain', 'Method not allowed', { allow: 'GET, HEAD' });
-    if (url.pathname === '/band/test/relay') {
+    if (url.pathname === '/orchestra/test/relay') {
       if (url.searchParams.get('url') !== USERS) return send(403, 'text/plain', 'Only the test users list can be read here.');
       const users = await fetch(USERS, { redirect: 'manual' });
       return users.status === 200 ? send(200, 'application/json', users.body) : send(502, 'text/plain', 'The test backend did not answer.');
     }
-    if (url.pathname !== '/band/test/' && url.pathname !== '/band/test/index.html') return send(404, 'text/plain', 'Not found');
+    if (url.pathname !== '/orchestra/test/' && url.pathname !== '/orchestra/test/index.html') return send(404, 'text/plain', 'Not found');
     return send(200, 'text/html', page);
   },
 };

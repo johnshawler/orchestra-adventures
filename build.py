@@ -10,9 +10,9 @@ head = ('<!doctype html>\n<html lang="en">\n<head>\n<meta charset="utf-8">\n'
 chapters = s('chapters.js').replace('/*UNITS_DATA*/[]', s('units-data.json').strip())
 page = head + s('realm-head.html') + s('kits.js') + chapters + '\n' + ''.join(s(f) + '\n' for f in sorted(os.listdir(os.path.join(d, 'src'))) if f.startswith('scene-') and f.endswith('.js')) + s('finale.js') + '\n' + s('backend.js') + '\n' + s('stages.js') + '\n' + s('realm-game.js') + '\n' + s('realm-play.js') + '\n' + s('realm-map.js') + '\n' + s('realm-tail.js') + '\n</body>\n</html>\n'
 if sys.argv[1:] == ['test']:
-    # the test page (johnshawler.com/band/test/): the same game plus the development controls, with its own saved progress
+    # the test page (johnshawler.com/orchestra/test/): the same game plus the development controls, with its own saved progress
     name = os.path.join('deploy', 'test-page', 'src', 'page.html')
-    page = page.replace('be-realm-l1', 'be-realm-test').replace('\n</body>', '\n' + s('dev-students.html') + '</body>')
+    page = page.replace("'orchestra-realm'", "'orchestra-realm-test'").replace('\n</body>', '\n' + s('dev-students.html') + '</body>')
 else:
     name = 'index.html'
 open(os.path.join(d, name), 'w', encoding='utf-8').write(page)

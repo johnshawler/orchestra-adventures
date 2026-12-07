@@ -1,8 +1,9 @@
-// ================================================================ the chapters: one climb per course unit
-// Each chapter names its unit, its scenery and its music. The game reads everything else (notes, terms, rhythms) from here,
-// so a new chapter is a new entry plus its scenery. Chosen with ?ch=<n>; Chapter 1 when absent.
+// ================================================================ the chapters: one climb per Orchestra 1 level
+// Each chapter names its level (`unit`), its scenery and its music, on one of the realm's twelve landmarks. With a test student
+// the backend sends each level's questions; without one the game makes its own from here (notes from units-data.json, terms
+// below): a placeholder until the course's own content can be read here. Chosen with ?ch=<n>; Chapter 1 when absent.
 const UNITS = /*UNITS_DATA*/[];
-const SCENE_REG = {};   // each chapter's scenery file registers itself here: SCENE_REG[name] = { look, make }   // per instrument: { key, name, clef, family, units: [[notes of unit 1], …[unit 12]], fing: { midi: bitmask } }
+const SCENE_REG = {};   // each chapter's scenery file registers itself here: SCENE_REG[name] = { look, make }   // per instrument: { key, name, clef, family: 'strings', tuning: [open strings, low to high, as written], units: [[notes of level 1], …[level 12]] }
 
 // the terms each unit adds in the course's terms game (ReadTermsProblemMakerFYB, year 1); 'Clef' is the instrument's own clef
 const UNIT_TERMS = [
@@ -156,10 +157,10 @@ const CH = CHAPTERS.find((c) => c.n === +params.get('ch')) || CHAPTERS[0];
 // every instrument, set up for this chapter: the unit's new notes, and the earlier units' notes for review
 const INST = UNITS.map((u) => {
   const fresh = u.units[CH.unit - 1], review = [].concat(...u.units.slice(0, CH.unit - 1));
-  return { key: u.key, name: u.name, clef: u.clef, family: u.family, fing: u.fing, fresh, review, notes: review.concat(fresh) };
+  return { key: u.key, name: u.name, clef: u.clef, family: u.family, tuning: u.tuning, fresh, review, notes: review.concat(fresh) };
 });
 // the chapter's terms: [new, review], with 'Clef' read as the instrument's clef
 const chapterTerms = (clef) => {
-  const own = (t) => (t === 'Clef' ? (clef === 'bass' ? 'Bass clef' : 'Treble clef') : t);
+  const own = (t) => (t === 'Clef' ? (clef === 'bass' ? 'Bass clef' : clef === 'alto' ? 'Alto clef' : 'Treble clef') : t);
   return { fresh: UNIT_TERMS[CH.unit - 1].map(own), review: [].concat(...UNIT_TERMS.slice(0, CH.unit - 1)).map(own) };
 };

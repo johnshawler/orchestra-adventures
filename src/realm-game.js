@@ -1,21 +1,21 @@
-// ================================================================ Band Adventures: the High Fantasy movie made playable, one chapter per course unit
+// ================================================================ Orchestra Adventures: Band Adventures' realm for string players, one chapter per Orchestra 1 level
 // The world, camera path, wisp, lettering and sound are the movie's. Where the movie played each game by itself on a
 // schedule, the player now plays it: the same props on each island take clicks, drags and taps.
 {
-  const VERSION = 37; // shown top left; add one for every release to the public site
+  const VERSION = 1; // shown top left; add one for every release to the public site (release.py does)
   window.GAME_VERSION = VERSION;
-  const TITLE = 'Band Adventures';
+  const TITLE = 'Orchestra Adventures';
   const OPEN_LINE = `Chapter ${CH.n}: ${CH.title}`;
   const GAMES = [
     { key: 'read-rhythms', name: 'Read Rhythms', line: 'Tap and count rhythms in time', rounds: 3 },
-    { key: 'fingering', name: 'Fingering Trainer', line: 'Interactive fingering chart exercises for all instruments', rounds: 5 },
+    { key: 'fingering', name: 'Fingering Trainer', line: 'Find the string and finger for each note', rounds: 5 },
     { key: 'write-notes', name: 'Write Notes', line: 'Drag notes to the correct spot on the staff', rounds: 5 },
     { key: 'read-notes', name: 'Read Notes', line: 'Instantly identify written notes', rounds: 6 },
     { key: 'terms', name: 'Terms & Symbols', line: 'Master musical vocabulary and symbols', rounds: 6 },
     // from Unit 7 a sixth game joins, so those climbs have 18 islands
     ...(CH.keys ? [{ key: 'key-signatures', name: 'Key Signatures', line: 'Open the gate with the key that matches the signature', rounds: 3 }] : []),
   ];
-  const TERMS = ['Treble clef', 'Bass clef', 'Staff', 'Bar line', 'Double bar line', 'Measure', 'Repeat sign', 'Time signature', 'Whole note', 'Half note',
+  const TERMS = ['Treble clef', 'Bass clef', 'Alto clef', 'Staff', 'Bar line', 'Double bar line', 'Measure', 'Repeat sign', 'Time signature', 'Whole note', 'Half note',
     'Quarter note', 'Whole rest', 'Half rest', 'Quarter rest', 'Sharp', 'Flat', 'Natural', 'Ledger line', 'Key signature',
     'Breath mark', 'Fermata', 'Pick-up note', 'Forte', 'Mezzo forte', 'Piano', 'Eighth note', 'Beam', 'Allegro', 'Moderato', 'Andante', 'Crescendo', 'Diminuendo',
     'Measure number', 'Tie', 'Dotted half note', 'Dotted quarter note', 'Accent', 'First ending', 'Second ending', 'D.C. al Fine', 'Slur', 'Eighth rest'];
@@ -42,7 +42,7 @@
   const parseNote = (n) => { const m = /^([A-G])(#|b)?(-?\d)$/.exec(n), acc = m[2] === '#' ? 1 : m[2] === 'b' ? -1 : 0, oct = +m[3];
     return { name: n, letter: m[1], acc, oct, step: LET[m[1]] + 7 * oct, midi: 12 * (oct + 1) + SEMI[m[1]] + acc }; };
   const pretty = (n) => n.letter + (n.acc < 0 ? '♭' : n.acc > 0 ? '♯' : '');
-  const BOTTOM = { treble: 30, bass: 18 };                       // E4 / G2 on the bottom line
+  const BOTTOM = { treble: 30, alto: 24, bass: 18 };             // E4 / F3 / G2 on the bottom line
   const pOf = (n, clef) => (n.step - BOTTOM[clef]) / 2;          // staff position: 0 = bottom line, 0.5 = first space
   const shuffle = (a) => { a = a.slice(); for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; } return a; };
 
@@ -75,6 +75,11 @@
     clef: () => [ribbon([[-0.02, 0.62, 0.1], [-0.46, 0.92, 0.17], [-0.34, 1.62, 0.2], [0.22, 1.96, 0.24], [0.84, 1.5, 0.3], [0.96, 0.78, 0.36], [0.5, 0.1, 0.34], [-0.25, -0.02, 0.32], [-0.95, 0.5, 0.34], [-1.12, 1.4, 0.37],
       [-0.78, 2.4, 0.33], [-0.12, 3.3, 0.27], [0.48, 4.2, 0.21], [0.62, 5.0, 0.16], [0.3, 5.62, 0.14], [-0.06, 5.1, 0.16], [-0.04, 4.0, 0.2], [0.1, 2.0, 0.2], [0.25, 0.0, 0.2], [0.33, -1.2, 0.2], [0.12, -1.82, 0.2], [-0.34, -1.95, 0.2], [-0.6, -1.6, 0.2]], 130),
       (() => { const g = new THREE.CylinderGeometry(0.27, 0.27, DEPTH, 20); g.rotateX(Math.PI / 2); g.translate(-0.56, -1.52, DEPTH / 2); return g; })()],
+    // alto (C) clef, for the viola: two bars, then two curls that meet on the middle line (C4, y = 2)
+    altoClef: () => {
+      const up = [[0.02, 2.0, 0.12], [0.32, 2.45, 0.2], [0.6, 3.2, 0.26], [1.0, 3.95, 0.3], [1.45, 4.08, 0.32], [1.68, 3.65, 0.34], [1.5, 3.12, 0.3], [1.12, 3.0, 0.22]];
+      return [box(0.46, 4.3, DEPTH, -0.78, 2, DEPTH / 2), box(0.14, 4.3, DEPTH, -0.26, 2, DEPTH / 2), ribbon(up, 40), ribbon(up.map(([x, y, w]) => [x, 4 - y, w]), 40), disc(0.24, 1.18, 3.24), disc(0.24, 1.18, 0.76)];
+    },
     // bass (F) clef: x = 0 at its head, y = 0 on the bottom line; the head and the two dots sit round the F line (y = 3)
     bassClef: () => [ribbon([[0.12, 3.05, 0.14], [0.3, 3.6, 0.22], [0.85, 3.98, 0.28], [1.45, 3.75, 0.36], [1.72, 3.05, 0.42], [1.55, 2.15, 0.4], [1.05, 1.25, 0.3], [0.45, 0.7, 0.2], [-0.05, 0.4, 0.1]], 70),
       disc(0.34, 0.22, 3.0), disc(0.16, 2.2, 3.5), disc(0.16, 2.2, 2.5)],
@@ -381,7 +386,7 @@
         for (const sy of [-1, 1]) { const m = add(g, box(len, 0.15, DEPTH), mat, L / 2, sy * w / 2, DEPTH / 2, { cast: false }); m.rotation.z = (grow ? 1 : -1) * sy * a; }
         return g;
       }
-      const putClef = (sf, clef, parent, mat) => clef === 'bass' ? sf.put('bassClef', 0.7, 0, mat, parent) : sf.put('clef', 1.7, 0, mat, parent);
+      const putClef = (sf, clef, parent, mat) => clef === 'bass' ? sf.put('bassClef', 0.7, 0, mat, parent) : clef === 'alto' ? sf.put('altoClef', 1.55, 0, mat, parent) : sf.put('clef', 1.7, 0, mat, parent);
       const text = (parent, str, x, y, z, o) => { const l = label(str, o); l.position.set(x, y, z); parent.add(l); if (l.material.userData.glow) lumText.push(l.material); return l; };
       const lumText = [];
       const sign = (parent, str, x, y, z, h = 0.2) => { const g = group(parent, x, y, z), l = label(str, { height: h, face: CINZEL, color: C.gilt }), w = l.userData.w + 0.26; add(g, new THREE.CylinderGeometry(0.035, 0.045, 0.5, 5), M.woodDark, 0, 0.2, -0.05); const plank = add(g, K.roundedBox(w, h * 1.7, 0.07, 0.02, 2), M.woodDark, 0, 0.42, 0); l.position.set(0, 0.42, 0.04); g.add(l); g.rotation.x = -0.12; g.userData.plank = plank; g.userData.label = l; return g; };

@@ -7,8 +7,8 @@ function showRealmMap(stage, instSel) {
   cv.setAttribute('role', 'img'); cv.setAttribute('aria-label', 'Map of the realm: twelve chapters along a winding road');
   const wrap = document.createElement('div'); wrap.className = 'realm-map'; wrap.append(cv); stage.append(wrap);
   const ctx = cv.getContext('2d');
-  let saved = {}; try { saved = JSON.parse(localStorage.getItem('be-realm-l1') || '{}') || {}; } catch (e) {}
-  const inst = () => instSel.value || saved.inst || 'saxophone';
+  let saved = {}; try { saved = JSON.parse(localStorage.getItem('orchestra-realm') || '{}') || {}; } catch (e) {}
+  const inst = () => instSel.value || saved.inst || 'violin';
   const best = (n) => { const b = (saved.bestPct || {})[n === 1 ? inst() : `ch${n}:${inst()}`]; if (!b) return null; const v = b.filter((x) => x != null); return v.length ? Math.round(v.reduce((a, x) => a + x, 0) / v.length) : null; };
   // where each landmark sits: three rows, the road snaking left, right, left
   const P = [[0.13, 0.8], [0.34, 0.84], [0.56, 0.8], [0.78, 0.83], [0.88, 0.57], [0.66, 0.53], [0.45, 0.57], [0.24, 0.53], [0.12, 0.29], [0.34, 0.25], [0.56, 0.3], [0.79, 0.25]];
@@ -51,7 +51,7 @@ function showRealmMap(stage, instSel) {
     P.forEach(([x, y], i) => { const X = x * W0, Y = y * H0; if (!i) ctx.moveTo(X, Y); else { const [px, py] = P[i - 1]; ctx.quadraticCurveTo((px + x) / 2 * W0 + (i % 4 === 0 ? (x > 0.5 ? 140 : -140) : 0), ((py + y) / 2) * H0 + (i % 4 === 0 ? 0 : 40 * (i % 2 ? 1 : -1)), X, Y); } });
     ctx.stroke(); ctx.restore();
     // the title
-    ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillStyle = '#3a2070'; ctx.font = '700 64px Texturina'; ctx.fillText('Band Adventures', W0 / 2, 64);
+    ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillStyle = '#3a2070'; ctx.font = '700 64px Texturina'; ctx.fillText('Orchestra Adventures', W0 / 2, 64);
     ctx.font = '700 28px Alegreya'; ctx.fillStyle = '#6a4a2a'; ctx.fillText('The realm of Band Essentials · choose a chapter', W0 / 2, 116);
     // the landmarks
     CHAPTERS.forEach((ch, i) => {
@@ -67,7 +67,7 @@ function showRealmMap(stage, instSel) {
       ctx.restore();
     });
   }
-  instSel.addEventListener('change', () => { saved.inst = instSel.value; try { const s = JSON.parse(localStorage.getItem('be-realm-l1') || '{}') || {}; s.inst = instSel.value; localStorage.setItem('be-realm-l1', JSON.stringify(s)); } catch (e) {} draw(); });
+  instSel.addEventListener('change', () => { saved.inst = instSel.value; try { const s = JSON.parse(localStorage.getItem('orchestra-realm') || '{}') || {}; s.inst = instSel.value; localStorage.setItem('orchestra-realm', JSON.stringify(s)); } catch (e) {} draw(); });
   document.fonts && document.fonts.ready.then(draw);
   draw();
   return wrap;

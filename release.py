@@ -4,7 +4,7 @@
     python3 release.py "What changed for the player" ["extra commit message paragraph" ...]
 
 Takes the edits in this folder, adds one to VERSION, rebuilds index.html, checks the script parses, commits, pushes to
-main, waits until johnshawler.github.io and johnshawler.com/band both serve the new version, then adds the change to the
+main, waits until johnshawler.github.io and johnshawler.com/orchestra both serve the new version, then adds the change to the
 project board.
 """
 import os, re, subprocess, sys, tempfile, time
@@ -12,7 +12,7 @@ import board
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 GAME = os.path.join(HERE, 'src', 'realm-game.js')
-LIVE = ['https://johnshawler.github.io/band-adventures/', 'https://johnshawler.com/band/']
+LIVE = ['https://johnshawler.github.io/orchestra-adventures/', 'https://johnshawler.com/orchestra/']
 VERSION = re.compile(r'const VERSION = (\d+);')
 
 

@@ -8,7 +8,7 @@
 //   LINK.reset()          delete the saved playthrough (learning history stays)
 // Each step is told to the page as a 'backend' event: { text, bad }.
 const LINK = (() => {
-  const FRONTEND = 'band-adventures', STATE_VERSION = 1, FORMAT = 'band-adventures-climb';
+  const FRONTEND = 'orchestra-adventures', STATE_VERSION = 1, FORMAT = 'orchestra-adventures-climb';
   const B = () => window.BACKEND;
   const tell = (text, bad = false) => dispatchEvent(new CustomEvent('backend', { detail: { text, bad } }));
   async function call(path, body) {
