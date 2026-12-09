@@ -123,6 +123,11 @@
     dot: () => [disc(0.2, 0, 0)],
     // marks placed on the staff
     eighthRest: () => [disc(0.27, -0.3, 2.62), ribbon([[-0.3, 2.45, 0.16], [0.0, 2.45, 0.14], [0.3, 2.78, 0.12]], 10), slab(0.15, 1.75, 0.06, 1.95, -0.24)],
+    sixteenthRest: () => [disc(0.27, -0.3, 2.62), ribbon([[-0.3, 2.45, 0.16], [0.0, 2.45, 0.14], [0.3, 2.78, 0.12]], 10),
+      disc(0.27, -0.52, 1.72), ribbon([[-0.52, 1.55, 0.16], [-0.22, 1.55, 0.14], [0.08, 1.88, 0.12]], 10), slab(0.15, 2.65, -0.06, 1.5, -0.24)],
+    restDot: () => [disc(0.2, 0, 2.5)],
+    // the 3 under a triplet: the time-signature digit at about half size, centred on its own middle
+    tuplet3: () => GLY.three().map((g) => { const c = g.clone(); c.translate(0, -1, 0); c.scale(0.55, 0.55, 1); return c; }),
     breath: () => [disc(0.3, 0, 0.35), ribbon([[0.27, 0.4, 0.22], [0.22, -0.2, 0.16], [-0.05, -0.62, 0.06]], 12)],
     fermata: () => [ribbon([[-1.05, 0, 0.12], [-0.75, 0.75, 0.2], [0, 1.08, 0.24], [0.75, 0.75, 0.2], [1.05, 0, 0.12]], 30), disc(0.2, 0, 0.25)],
     accent: () => [slab(1.12, 0.16, 0, 0.25, -0.4636), slab(1.12, 0.16, 0, -0.25, 0.4636)],
@@ -456,7 +461,10 @@
         });
         restLocal[0] = [2.6, PY + 1.25, 1.0];
         R1.sig = SIG;
-        if (CH.rhythm.eighths) { face.visible = false; R1.dynRoot = group(g, 0, PY, 0.022); }   // these chapters draw their staff for each rhythm, sized to fit
+        // from Chapter 3 the staff is drawn for each rhythm, sized to fit (R1.dynRoot); Chapters 1 and 2 use the scroll's own,
+        // unless a rhythm from the backend needs more
+        R1.dynRoot = group(g, 0, PY, 0.022); R1.faceDyn = dyn; R1.faceSf = sf;
+        if (CH.rhythm.eighths) face.visible = false;
         // Chapter 3: a ship's lantern hangs from the right-hand post and flashes with the lighthouse
         if (LIGHT) {
           const px = PW / 2 + 0.34, top = PY + 0.75, iron = std('#2a2a36', 0.6, 0.45, { flatShading: true });

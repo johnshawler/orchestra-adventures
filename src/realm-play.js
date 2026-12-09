@@ -114,28 +114,41 @@ function createGame(E) {
   const flat = (x) => String(x).toLowerCase().replace(/[^a-z]/g, '');
   const termOf = (id) => { const nm = flat(TERM_ALIAS[id] || id), i = TERMS.findIndex((t) => flat(t) === nm); return i >= 0 ? i : null; };
   // a backend rhythm ("q e e h", "dh", "qr", with ties between measures) as the game's bars, or null if the game cannot draw it here
+  // A rhythm in the backend's notation (its guide, linked from src/backend.js): each token is a duration, w h q e or s, with an
+  // r after it for a rest (wr is a whole bar's rest in any meter), d before it for a dot (below a whole note), and 3 after it
+  // for an eighth- or quarter-note triplet. It becomes the game's bars, { m, bars, old }: old is the same in the simpler form
+  // Chapters 1 and 2 draw (two bars of 4/4 with wholes, halves and quarters), or null when it needs the full staff.
   function rhythmOf(q) {
-    const m = { '2/4': 2, '3/4': 3, '4/4': 4 }[q.meter], DUR = { w: 4, dh: 3, h: 2, dq: 1.5, q: 1, e: 0.5 };
+    const m = { '2/4': 2, '3/4': 3, '4/4': 4 }[q.meter], BASE = { w: 4, h: 2, q: 1, e: 0.5, s: 0.25 };
     if (!m || !Array.isArray(q.measures) || !q.measures.length) return null;
     const bars = [];
     for (const [bi, meas] of q.measures.entries()) {
       const bar = []; let b = 0;
       for (const tok of String(meas.sequence || '').trim().split(/\s+/)) {
-        const t = /^(w|dh|h|dq|q|e)(r?)$/.exec(tok); if (!t) return null;
-        const dot = t[1][0] === 'd' && t[1] !== 'd', kind = dot ? t[1][1] : t[1], rest = !!t[2];
-        if (dot && rest) return null;
-        bar.push(Object.assign({ at: b, dur: DUR[t[1]], kind, rest }, dot ? { dot: true } : {})); b += DUR[t[1]];
+        const t = /^(d?)([whqes])(r?)(3?)$/.exec(tok); if (!t) return null;
+        const dot = !!t[1], kind = t[2], rest = !!t[3], trip = !!t[4];
+        if ((dot && (kind === 'w' || trip)) || (trip && kind !== 'e' && kind !== 'q')) return null;
+        const dur = kind === 'w' && rest ? m : BASE[kind] * (dot ? 1.5 : 1) * (trip ? 2 / 3 : 1);
+        bar.push(Object.assign({ at: b, dur, kind, rest }, dot ? { dot: true } : {}, trip ? { trip: true } : {})); b += dur;
       }
       if (Math.abs(b - m) > 1e-6) return null;
-      // two eighth notes on one beat are a beamed pair; any other eighth note has a flag
-      bar.forEach((x, k) => { if (x.kind !== 'e' || x.rest || x.beam) return; const y = bar[k + 1]; if (x.at % 1 === 0 && y && y.kind === 'e' && !y.rest) { x.beam = 1; y.beam = 2; } else x.flag = true; });
+      beamBar(bar);
       if (meas.tied_to_next) { const a = bar[bar.length - 1]; if (a.rest || bi === q.measures.length - 1) return null; a.tie = true; }
       bars.push(bar);
     }
-    if (RH.eighths) return { m, bars };
-    // Chapters 1 and 2 draw two bars of 4/4 with wholes, halves and quarters
-    if (m !== 4 || bars.length !== 2 || bars.flat().some((x) => x.kind === 'e' || x.dot || x.tie)) return null;
-    return { m, bars: bars.map((bar) => bar.map((x) => ({ beat: x.at, d: x.dur, rest: x.rest }))) };
+    const plain = m === 4 && bars.length === 2 && bars.flat().every((x) => 'whq'.includes(x.kind) && !x.dot && !x.tie && !x.trip);
+    return { m, bars, old: plain ? bars.map((bar) => bar.map((x) => ({ beat: x.at, d: x.dur, rest: x.rest }))) : null };
+  }
+  // notes shorter than a quarter (eighths, sixteenths, eighth triplets) that follow each other within one beat are beamed
+  // (beam 1 starts a group, 2 continues it); one on its own has a flag (two for a sixteenth)
+  function beamBar(bar) {
+    const short = (x) => x && !x.rest && (x.kind === 'e' || x.kind === 's'), beat = (x) => Math.floor(x.at + 1e-6);
+    for (let k = 0; k < bar.length;) {
+      if (!short(bar[k])) { k++; continue; }
+      let e = k + 1; while (short(bar[e]) && beat(bar[e]) === beat(bar[k])) e++;
+      if (e - k === 1) bar[k].flag = true; else for (let i = k; i < e; i++) bar[i].beam = i === k ? 1 : 2;
+      k = e;
+    }
   }
   function shown(g, q) {
     try {
@@ -366,13 +379,15 @@ function createGame(E) {
       if (out.length > 1 || Math.random() < 0.3) return out;
     }
   }
-  function setupRhythm() { st.sub = { kind: 'rhythm', phase: 'ready', prev: st.rhythmPrev, given: st.rhy[st.q] || null }; RH.eighths ? newRhythmG() : newRhythm(); }
+  // Chapters 1 and 2 draw on the scroll's own staff, unless the backend's rhythm needs more (eighths, dots, ties, other meters)
+  function setupRhythm() { const given = st.rhy[st.q] || null; st.sub = { kind: 'rhythm', phase: 'ready', prev: st.rhythmPrev, given }; RH.eighths || (given && !given.old) ? newRhythmG() : newRhythm(); }
   function newRhythm() {
     const s = st.sub, clef = st.inst.clef; let r;
     const sounded = (rr) => rr[0].concat(rr[1]).filter((n) => !n.rest).length, pairs = (rr) => rr[0].concat(rr[1]).filter((n) => n.pair).length;
-    if (s.given) r = JSON.parse(JSON.stringify(s.given.bars));   // the backend's rhythm
+    if (s.given) r = JSON.parse(JSON.stringify(s.given.old));   // the backend's rhythm
     else do { r = [genBar(), genBar()]; } while (JSON.stringify(r) === s.prev || (r[0].length === 1 && r[1].length === 1) || sounded(r) < 3 || r[0][0].rest || (CH.rhythm.eighths && pairs(r) < 1));
     s.prev = st.rhythmPrev = JSON.stringify(r); s.r = r; s.phase = 'ready'; s.taps = [];
+    clear(R1.dynRoot); R1.face.visible = true; R1.dyn = R1.faceDyn; R1.sf = R1.faceSf;   // back on the scroll's own staff
     clear(R1.dyn); R1.notes = []; R1.tapAt = []; R1.stoneAt = [-9, -9, -9, -9];
     putClef(R1.sf, clef, R1.dyn);
     const mid = fromStep(BOTTOM[clef] + 4);
@@ -420,7 +435,8 @@ function createGame(E) {
     }
   }
   // how much room each symbol wants, in staff spaces
-  const WID = (x) => (x.kind === 'w' ? 3.2 : x.beam ? 1.65 : x.kind === 'e' ? 1.75 : x.dot ? (x.kind === 'h' ? 3.0 : 2.45) : x.kind === 'h' ? 2.6 : 1.85);
+  const WID = (x) => (x.kind === 'w' ? 3.2 : x.kind === 's' ? (x.beam ? 1.35 : 1.6) + (x.dot ? 0.4 : 0) : x.kind === 'e' ? (x.beam ? 1.65 : 1.75) + (x.dot ? 0.5 : 0)
+    : x.dot ? (x.kind === 'h' ? 3.0 : 2.45) : x.kind === 'h' ? 2.6 : 1.85);
   const METER = () => RH.meter || 4, BARS = (m) => (m === 3 ? 3 : 8 / m);
   function newRhythmG() {
     const s = st.sub, clef = st.inst.clef, m = s.given ? s.given.m : METER(), nb = s.given ? s.given.bars.length : BARS(m), need = RH.need || [];
@@ -445,7 +461,7 @@ function createGame(E) {
     // the staff is drawn afresh each time, as large as the two (or three, or four) bars allow
     const nat = r.map((bar) => 1.3 + bar.reduce((q, x) => q + WID(x), 0)), sumNat = nat.reduce((a, b) => a + b, 0);
     const RS = Math.min(0.92, 4.3 / (U * (5.75 + sumNat))), total = 4.3 / (U * RS), free = total - 5.75 - sumNat;
-    clear(R1.dynRoot); const st0 = new THREE.Group(); st0.scale.setScalar(RS); R1.dynRoot.add(st0);
+    R1.face.visible = false; clear(R1.dynRoot); const st0 = new THREE.Group(); st0.scale.setScalar(RS); R1.dynRoot.add(st0);
     const sf = R1.sf = staff(st0, -2.15 / RS, total * U, -0.05 / RS - 2 * U); R1.dyn = new THREE.Group(); st0.add(R1.dyn);
     R1.notes = []; R1.tapAt = []; R1.stoneAt = [-9, -9, -9, -9];
     putClef(sf, clef, R1.dyn); sf.put(m === 4 ? 'four' : m === 3 ? 'three' : 'two', 3.8, 2, M.ink, R1.dyn); sf.put('four', 3.8, 0, M.ink, R1.dyn);
@@ -456,21 +472,42 @@ function createGame(E) {
       let cx = x0 + 0.9; bar.forEach((n) => { n.su = cx; cx += WID(n) + extra * n.dur / m; });
       x = x0 + bw; sf.put('barline', x, 0, M.ink, R1.dyn);
       bar.forEach((n, k) => {
-        if (n.rest) { sf.put(n.kind === 'w' ? 'wholeRest' : n.kind === 'h' ? 'halfRest' : n.kind === 'e' ? 'eighthRest' : 'rest', n.kind === 'w' ? x0 + bw / 2 : n.su + (n.kind === 'q' ? 0.15 : 0.3), 0, M.ink, R1.dyn); prev = n; return; }
+        if (n.rest) {
+          const rx = n.kind === 'w' ? x0 + bw / 2 : n.su + (n.kind === 'q' ? 0.15 : 0.3);
+          sf.put({ w: 'wholeRest', h: 'halfRest', q: 'rest', e: 'eighthRest', s: 'sixteenthRest' }[n.kind], rx, 0, M.ink, R1.dyn);
+          if (n.dot) sf.put('restDot', rx + (n.kind === 'h' ? 1.0 : 0.85), 0, M.ink, R1.dyn);
+          prev = n; return;
+        }
         const tied = prev && prev.tie && !prev.rest, mat = tied ? prev.mat : inkLit();
-        const nn = writeNote(R1.dyn, sf, clef, mid, n.su, n.kind === 'e' ? 'q' : n.kind, mat, -1); n.g = nn; n.mat = mat;
+        const nn = writeNote(R1.dyn, sf, clef, mid, n.su, n.kind === 'e' || n.kind === 's' ? 'q' : n.kind, mat, -1); n.g = nn; n.mat = mat;
         if (n.dot) add(nn, gly('dot')[0], mat, 1.15, 0.5, 0, { cast: false });
-        if (n.flag) add(nn, gly('flagDown')[0], mat, 0, 0, 0, { cast: false });
-        if (n.beam === 2) { const pn = bar[k - 1], len = n.su - pn.su + 0.13; add(pn.g, box(len, 0.5, 0.12), pn.mat, -0.57 - 0.065 + len / 2, -3.15, 0, { cast: false }); }
+        if (n.flag) { add(nn, gly('flagDown')[0], mat, 0, 0, 0, { cast: false }); if (n.kind === 's') add(nn, gly('flagDown')[0], mat, 0, 0.8, 0, { cast: false }); }
+        if (n.beam === 2) {
+          // the beam from the note before; a second one joins two sixteenths, and a sixteenth beside none has a short one of its own
+          const pn = bar[k - 1], len = n.su - pn.su + 0.13; add(pn.g, box(len, 0.5, 0.12), pn.mat, -0.57 - 0.065 + len / 2, -3.15, 0, { cast: false });
+          if (n.kind === 's' && pn.kind === 's') add(pn.g, box(len, 0.42, 0.12), pn.mat, -0.57 - 0.065 + len / 2, -2.35, 0, { cast: false });
+        }
+        if (n.kind === 's' && n.beam) {
+          const nx = bar[k + 1], left = n.beam === 2 && bar[k - 1].kind === 's', right = nx && nx.beam === 2 && nx.kind === 's';
+          if (!left && !right) { const dir = nx && nx.beam === 2 ? 1 : -1; add(nn, box(0.8, 0.42, 0.12), mat, -0.57 - 0.065 + dir * 0.4, -2.35, 0, { cast: false }); }
+        }
         if (n.accent) { sf.put('accent', n.su, 4.8, mat, R1.dyn); s.accents.push(bi * m + n.at); }
         if (tied) arcOn(sf, prev.su + 0.6, n.su - 0.6, 2.8, 1, mat, R1.dyn);
         else { R1.notes.push({ g: nn, su: n.su, d: n.dur + (n.tie ? (bi + 1 < nb ? r[bi + 1][0].dur : 0) : 0) }); s.onsets.push(bi * m + n.at); }
         prev = n;
       });
     });
+    // a 3 under each triplet: three eighth-note triplets fill a beat, three quarter-note triplets two
+    r.forEach((bar) => { for (let k = 0; k < bar.length; k++) {
+      if (!bar[k].trip) continue;
+      const span = bar[k].kind === 'q' ? 2 : 1; let e = k, d = 0; while (e < bar.length && bar[e].trip && d < span - 1e-6) d += bar[e++].dur;
+      sf.put('tuplet3', (bar[k].su + bar[e - 1].su) / 2 - 0.55, -2.4, M.ink, R1.dyn); k = e - 1;
+    } });
     sf.put('thick', x + 0.5, 0, M.ink, R1.dyn);
     const tips = [];
-    if (has(r, (x) => x.beam)) tips.push('Two beamed eighth notes share one beat: tap both.');
+    if (has(r, (x) => x.kind === 's' && !x.rest)) tips.push('Sixteenth notes have two beams (or two flags): four share one beat.');
+    else if (has(r, (x) => x.beam)) tips.push('Two beamed eighth notes share one beat: tap both.');
+    if (has(r, (x) => x.trip)) tips.push('A 3 marks a triplet: three notes in the time of two.');
     if (has(r, (x) => x.tie)) tips.push('A tie joins two notes into one: tap only the first.');
     if (has(r, (x) => x.dot)) tips.push('A dot adds half the note\'s length.');
     if (RH.rests && has(r, (x) => x.rest)) tips.push('Rests are silent: no tap.');
