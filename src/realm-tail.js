@@ -17,6 +17,8 @@ const listChapters = (levels) => {
   chSel.value = MAP ? '' : (keep || CH.n);
 };
 listChapters(); addEventListener('course', (e) => listChapters(e.detail.levels));
+// the course structure, read once per page (src/backend.js): it may have arrived before this listener, so ask for it too
+LINK.course().then((cs) => { if (cs) listChapters(cs.levels.length); });
 chSel.addEventListener('change', () => { const u = new URL(location.href); u.searchParams.set('ch', chSel.value); location.href = u.toString(); });
 bMap.addEventListener('click', () => { const u = new URL(location.href); u.searchParams.delete('ch'); location.href = u.toString(); });
 if (MAP) {
@@ -26,6 +28,7 @@ if (MAP) {
   bMap.hidden = true; bSnd.hidden = true; bRestart.hidden = true; noteEl.hidden = true;
   const map = showRealmMap(document.querySelector('.stage'), sel);
   addEventListener('course', (e) => map.setCourse(e.detail));
+  LINK.course().then((cs) => { if (cs) map.setCourse({ name: cs.course_name, levels: cs.levels.length }); });
   // a test student (src/backend.js): their course's chapters, and their own instrument's best results
   const flat = (x) => String(x).toLowerCase().replace(/[^a-z]/g, '');
   LINK.session().then((s) => {

@@ -6,11 +6,12 @@
 .stage, .bar { width: min(100%, calc((100vh - 142px) * 16 / 9)); }
 </style>
 <script>
-// The backend. Change its address here and nowhere else. student is the chosen test student as the backend lists them
+// The backend: its address comes from the backend overview page, read as the page loads (BACKEND_API, src/realm-head.html).
+// student is the chosen test student as the backend lists them
 // ({ id, name, course_id, instrument_id, course_name, instrument_name }), null until one is chosen. With a student, each climb
 // takes its questions from the backend and saves every answer to the student's playthrough (src/backend.js, docs/backend.md).
 // getPlan: how many stages a climb has and where it starts (see src/stages.js); null leaves it to the game or a saved climb.
-window.BACKEND = { url: 'https://trainer-test.thetamusic.com/ssi/tachikawa/ostest/backend/api/', student: null, studentId: null, getPlan: () => null };
+window.BACKEND = { student: null, studentId: null, getPlan: () => null };
 
 (() => {
   const KEY = 'orchestra-test-student', bar = document.createElement('div');
@@ -38,7 +39,8 @@ window.BACKEND = { url: 'https://trainer-test.thetamusic.com/ssi/tachikawa/ostes
   const get = (url) => fetch(url).catch(() => fetch('relay?url=' + encodeURIComponent(url)));
 
   // BACKEND.ready settles once the remembered student, if any, is known
-  BACKEND.ready = get(BACKEND.url + 'users.php').then((r) => { if (!r.ok) throw new Error('HTTP ' + r.status); return r.json(); }).then((users) => {
+  let api = '';
+  BACKEND.ready = BACKEND_API.then((a) => get((api = a) + 'users.php')).then((r) => { if (!r.ok) throw new Error('HTTP ' + r.status); return r.json(); }).then((users) => {
     // the students of an Orchestra course (all students if there are none, so the page can still be tried)
     const all = users.filter((u) => u.role === 'student'), strings = all.filter((u) => /orchestra/i.test(u.course_name || '')), students = strings.length ? strings : all;
     sel.replaceChildren();
@@ -56,7 +58,7 @@ window.BACKEND = { url: 'https://trainer-test.thetamusic.com/ssi/tachikawa/ostes
     });
   }).catch((err) => {
     console.error('Test students:', err); sel.replaceChildren(); option('', 'Unavailable');
-    say(`Could not load the students from ${new URL(BACKEND.url).host}. Check that the backend is running, then reload this page.`, true);
+    say(api ? `Could not load the students from ${new URL(api).host}. Check that the backend is running, then reload this page.` : `Could not read the backend overview (${err.message}), so the game plays with its own questions.`, true);
   });
 
   // the stage being played (choosing another reloads the climb there), and how many stages the climb has

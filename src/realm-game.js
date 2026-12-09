@@ -21,17 +21,20 @@
     'Measure number', 'Tie', 'Dotted half note', 'Dotted quarter note', 'Accent', 'First ending', 'Second ending', 'D.C. al Fine', 'Slur', 'Eighth rest'];
   // the games a climb plays, as indices into GAMES, in the order they come round the stair: island j plays PLAYED[j % NP].
   // Every game keeps its index (its props, R1-R6, and its saved best), so the others stay built but are never placed.
-  // With a test student the backend's course structure decides (docs/backend.md): a climb plays only the games for the
-  // question types this level lists, in GAMES order (Key Signatures has no backend type, so it is not played). Without a
-  // backend, or when it cannot be reached in time or has no such level, a climb plays every game with its own questions.
+  // The backend's course structure decides (the overview page, docs/backend.md): a climb plays only the games for the question
+  // types this level lists, in GAMES order (Key Signatures has no backend type, so it is not played). That holds with a test
+  // student and without one (the released page reads the structure of Orchestra 1). When the overview or the backend cannot be
+  // read in time, or the course has no such level, a climb plays every game with its own questions, and the page says so.
   const KIND_OF = ['rhythm', 'play', 'write', 'read', 'terms'];   // the backend question type of each game, in GAMES order
-  const SESSION = await Promise.race([LINK.session(), new Promise((r) => setTimeout(() => r('late'), 6000))]);
-  if (SESSION === 'late') LINK.tell("The backend did not answer in time, so this climb uses the game's own questions and saves nothing.", true);
-  const TYPES = SESSION && SESSION !== 'late' ? SESSION.types : null;
+  const COURSE_S = await Promise.race([LINK.course(), new Promise((r) => setTimeout(() => r('late'), 6000))]);
+  if (COURSE_S === 'late') LINK.tell("The backend did not answer in time, so this climb plays every game with its own questions and saves nothing.", true);
+  const LEVEL = COURSE_S && COURSE_S !== 'late' ? COURSE_S.levels.find((l) => l && l.level === CH.n) : null;
+  if (COURSE_S && COURSE_S !== 'late' && !LEVEL) LINK.tell(`${COURSE_S.course_name} has no level ${CH.n}, so this climb plays every game with its own questions.`, true);
+  const TYPES = LEVEL && Array.isArray(LEVEL.question_types) ? LEVEL.question_types : null;
   const ALL = GAMES.map((_, g) => g), OURS = TYPES ? ALL.filter((g) => TYPES.includes(KIND_OF[g])) : [];
   const PLAYED = OURS.length ? OURS : ALL, NP = PLAYED.length;
   if (TYPES && !OURS.length) LINK.tell(`Level ${CH.n} lists no question type this game plays, so this climb uses the game's own questions and saves nothing.`, true);
-  window.CLIMB_TYPES = OURS.length ? TYPES : null;   // realm-play.js asks the backend only when the climb was laid out for it
+  window.CLIMB_TYPES = OURS.length ? TYPES : null;   // realm-play.js asks a test student's questions only when the climb was laid out by the course
   // Story time for the camera: each of the NS islands has a stretch (the camera drifts across it while it is played),
   // with a flight between stretches; after the last island comes the chapter's finish (finale.js).
   const PLAN = await stagePlan(NP), NS = PLAN.count;
