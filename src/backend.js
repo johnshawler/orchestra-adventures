@@ -1,4 +1,6 @@
-// ================================================================ the course backend: questions in, answers and progress out (docs/backend.md)
+// ================================================================ the course backend: questions in, answers and progress out
+// The single source of truth for this exchange is the backend overview page (docs/backend.md points to it):
+// https://trainer-test.thetamusic.com/ssi/tachikawa/ostest/backend/overview.html
 // Only a page that names a backend uses it: the test page sets window.BACKEND (src/dev-students.html) with its address and the
 // chosen test student. With no backend, no student, or a course without this chapter's level, the game makes its own questions
 // and nothing is sent. The game's side (which question goes on which island, how an answer is judged) is in realm-play.js.
@@ -31,6 +33,7 @@ const LINK = (() => {
       try { data = await call('playthrough.php?' + new URLSearchParams(ctx)); } catch (err) { console.error('Backend lookup:', err); tell(`Could not reach the backend (${err.message}), so this climb uses the game's own questions and saves nothing.`, true); return null; }
       const cs = data.course_structure, lv = cs && Array.isArray(cs.levels) ? cs.levels : [];
       numLevels = lv.length;
+      if (cs) dispatchEvent(new CustomEvent('course', { detail: { name: cs.course_name, levels: numLevels } }));   // the map and chapter list follow the course
       const level = lv.find((l) => l && l.level === CH.n);
       if (!level || !Array.isArray(level.question_types)) { tell(`${cs ? cs.course_name : 'The course'} has no level ${CH.n}, so this climb uses the game's own questions and saves nothing.`, true); return null; }
       const p = data.playthrough;

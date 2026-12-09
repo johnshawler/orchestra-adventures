@@ -12,7 +12,9 @@ A climbing game for string players, made from [Band Adventures](https://github.c
 
 ## Questions
 
-- On the test page, with a test student chosen, each climb takes its questions from the course backend (course 2, Orchestra 1): the chapter is the level, and every answer is saved to that student's playthrough under the frontend id `orchestra-adventures`. The backend writes sharps as `Fs4`; the game reads them as F♯4. See [docs/backend.md](docs/backend.md), `src/backend.js` and the backend section of `src/realm-play.js`.
+- The [backend overview page](https://trainer-test.thetamusic.com/ssi/tachikawa/ostest/backend/overview.html) is the single source of truth for how the game and the course backend work together; [docs/backend.md](docs/backend.md) only points there.
+- On the test page, with a test student chosen, the backend decides what the overview says it owns. The game has a chapter for each of the course's levels. A climb plays only the games for the question types its level lists (read is Read Notes, write is Write Notes, play is the Fingering Trainer, rhythm is Read Rhythms, terms is Terms & Symbols), so Key Signatures, which has no backend type, is not played. Every question comes from the backend, and every answer is saved to that student's playthrough under the frontend id `orchestra-adventures`. How many questions there are, and their order, are the game's choice: three rounds of the level's games. The backend writes sharps as `Fs4`; the game reads them as F♯4.
+- The game falls back to its own questions only when the backend can't be reached (or doesn't answer within six seconds) or has no such level, and the test page says so.
 - Without a backend the game makes its own questions. The notes each level adds per instrument are in `src/units-data.json` and the terms in `src/chapters.js`. They are a placeholder, written for this game, until the course's own content can be read here.
 
 ## How it is built

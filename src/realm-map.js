@@ -1,17 +1,18 @@
 // ================================================================ the realm map: the title screen when no chapter is chosen
-// A parchment map with the twelve landmarks along a winding road. Each one shows its chapter, its title and the best result
-// saved in this browser for the chosen instrument; picking one opens that chapter (?ch=<n>). Drawn on a 2D canvas, with a real
-// button over each landmark so it works by keyboard and screen reader too.
+// A parchment map with a landmark for each of the course's levels along a winding road (twelve for Orchestra 1; setCourse() changes
+// it when a test student's course arrives). Each one shows its chapter, its level and the best result saved in this browser for
+// the chosen instrument; picking one opens that chapter (?ch=<n>). Drawn on a 2D canvas, with a real button over each landmark
+// so it works by keyboard and screen reader too.
 function showRealmMap(stage, instSel) {
   const W0 = 1600, H0 = 900, cv = document.createElement('canvas'); cv.width = W0; cv.height = H0;
-  cv.setAttribute('role', 'img'); cv.setAttribute('aria-label', 'Map of the realm: twelve chapters along a winding road');
+  cv.setAttribute('role', 'img'); cv.setAttribute('aria-label', 'Map of the realm: the chapters along a winding road');
   const wrap = document.createElement('div'); wrap.className = 'realm-map'; wrap.append(cv); stage.append(wrap);
   const ctx = cv.getContext('2d');
   let saved = {}; try { saved = JSON.parse(localStorage.getItem('orchestra-realm') || '{}') || {}; } catch (e) {}
   const inst = () => instSel.value || saved.inst || 'violin';
   const best = (n) => { const b = (saved.bestPct || {})[n === 1 ? inst() : `ch${n}:${inst()}`]; if (!b) return null; const v = b.filter((x) => x != null); return v.length ? Math.round(v.reduce((a, x) => a + x, 0) / v.length) : null; };
-  // where each landmark sits: three rows, the road snaking left, right, left
-  const P = [[0.13, 0.8], [0.34, 0.84], [0.56, 0.8], [0.78, 0.83], [0.88, 0.57], [0.66, 0.53], [0.45, 0.57], [0.24, 0.53], [0.12, 0.29], [0.34, 0.25], [0.56, 0.3], [0.79, 0.25]];
+  // where each landmark sits: up to six in one row winding across the map, more in three rows snaking left, right, left
+  const P12 = [[0.13, 0.8], [0.34, 0.84], [0.56, 0.8], [0.78, 0.83], [0.88, 0.57], [0.66, 0.53], [0.45, 0.57], [0.24, 0.53], [0.12, 0.29], [0.34, 0.25], [0.56, 0.3], [0.79, 0.25]];
   const COL = ['#6a5ad0', '#5a9a3c', '#d06a4a', '#4a8ad8', '#3aa0b0', '#a0703a', '#7a7a9a', '#4a90d0', '#c8963a', '#4a4a6a', '#c8402a', '#3a3a8a'];
   // a small silhouette for each chapter's landmark, drawn in a box of half-size 1 round (0, 0)
   const ICON = [
@@ -28,7 +29,10 @@ function showRealmMap(stage, instSel) {
     (c) => { c.beginPath(); c.moveTo(-0.95, 0.85); c.lineTo(-0.25, -0.45); c.lineTo(0.25, -0.45); c.lineTo(0.95, 0.85); c.fill(); c.fillStyle = '#ff8a3a'; c.beginPath(); c.moveTo(-0.15, -0.45); c.lineTo(0.15, -0.45); c.lineTo(0.05, 0.3); c.lineTo(-0.05, 0.3); c.fill(); c.globalAlpha = 0.45; c.fillStyle = '#6a5a5a'; c.beginPath(); c.arc(0.1, -0.8, 0.25, 0, 7); c.arc(0.35, -0.95, 0.2, 0, 7); c.fill(); c.globalAlpha = 1; },
     (c) => { c.fillRect(-0.3, -0.2, 0.6, 1.05); c.beginPath(); c.arc(0, -0.2, 0.45, Math.PI, 0); c.fill(); c.save(); c.translate(0.15, -0.5); c.rotate(-0.7); c.fillRect(-0.08, -0.45, 0.16, 0.5); c.restore(); c.fillStyle = '#fff4c8'; for (const [x, y] of [[-0.75, -0.8], [0.7, -0.6], [-0.55, -0.35], [0.85, -0.95]]) { c.beginPath(); c.arc(x, y, 0.06, 0, 7); c.fill(); } },
   ];
-  const btns = CHAPTERS.map((ch, i) => {
+  let list = [], P = [], course = 'Orchestra 1', btns = [];
+  const layout = (n) => (n > 6 ? P12.slice(0, n) : Array.from({ length: n }, (_, i) => [n === 1 ? 0.5 : 0.14 + 0.72 * i / (n - 1), i % 2 ? 0.48 : 0.7]));
+  const place = (chapters) => { list = chapters; P = layout(list.length); btns.forEach((b) => b.remove()); btns = list.map(button); };
+  const button = (ch, i) => {
     const b = document.createElement('button'); b.type = 'button'; b.className = 'realm-node';
     b.setAttribute('aria-label', `Chapter ${ch.n}: ${ch.title}`);
     b.style.left = `${P[i][0] * 100}%`; b.style.top = `${P[i][1] * 100}%`;
@@ -36,7 +40,7 @@ function showRealmMap(stage, instSel) {
     b.addEventListener('pointerenter', () => { hover = i; draw(); }); b.addEventListener('pointerleave', () => { hover = -1; draw(); });
     b.addEventListener('focus', () => { hover = i; draw(); }); b.addEventListener('blur', () => { hover = -1; draw(); });
     wrap.append(b); return b;
-  });
+  };
   let hover = -1;
   const parch = (() => { const c = document.createElement('canvas'); c.width = W0; c.height = H0; const x = c.getContext('2d'); x.fillStyle = '#efe1b8'; x.fillRect(0, 0, W0, H0); let s = 7; const r = () => ((s = (s * 16807) % 2147483647) / 2147483647);
     for (let i = 0; i < 300; i++) { const px = r() * W0, py = r() * H0, rr = 30 + r() * 140, g = x.createRadialGradient(px, py, 0, px, py, rr); g.addColorStop(0, `rgba(${r() < 0.5 ? '150,110,50' : '255,250,225'},${0.04 + r() * 0.05})`); g.addColorStop(1, 'rgba(0,0,0,0)'); x.fillStyle = g; x.fillRect(px - rr, py - rr, rr * 2, rr * 2); }
@@ -52,9 +56,9 @@ function showRealmMap(stage, instSel) {
     ctx.stroke(); ctx.restore();
     // the title
     ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillStyle = '#3a2070'; ctx.font = '700 64px Texturina'; ctx.fillText('Orchestra Adventures', W0 / 2, 64);
-    ctx.font = '700 28px Alegreya'; ctx.fillStyle = '#6a4a2a'; ctx.fillText('The realm of Band Essentials · choose a chapter', W0 / 2, 116);
+    ctx.font = '700 28px Alegreya'; ctx.fillStyle = '#6a4a2a'; ctx.fillText(`The realm of ${course} · choose a chapter`, W0 / 2, 116);
     // the landmarks
-    CHAPTERS.forEach((ch, i) => {
+    list.forEach((ch, i) => {
       const X = P[i][0] * W0, Y = P[i][1] * H0, R = hover === i ? 74 : 66, b = best(ch.n);
       ctx.save(); ctx.translate(X, Y);
       ctx.shadowColor = 'rgba(60,30,10,0.45)'; ctx.shadowBlur = 16; ctx.shadowOffsetY = 6;
@@ -63,12 +67,16 @@ function showRealmMap(stage, instSel) {
       ctx.save(); ctx.scale(R * 0.62, R * 0.62); ctx.fillStyle = ctx.strokeStyle = COL[i]; ICON[i](ctx); ctx.restore();
       ctx.fillStyle = '#3a2070'; ctx.beginPath(); ctx.arc(-R * 0.74, -R * 0.74, 22, 0, 7); ctx.fill(); ctx.fillStyle = '#ffe2a0'; ctx.font = '700 24px Texturina'; ctx.fillText(String(ch.n), -R * 0.74, -R * 0.72);
       ctx.fillStyle = '#2a1830'; ctx.font = '700 24px Alegreya'; ctx.fillText(ch.title, 0, R + 24);
-      ctx.fillStyle = b == null ? '#8a7a5a' : '#2f7a3a'; ctx.font = '700 19px Alegreya'; ctx.fillText(b == null ? `Unit ${ch.unit}` : `Unit ${ch.unit} · best ${b}%`, 0, R + 50);
+      ctx.fillStyle = b == null ? '#8a7a5a' : '#2f7a3a'; ctx.font = '700 19px Alegreya'; ctx.fillText(b == null ? `Level ${ch.n}` : `Level ${ch.n} · best ${b}%`, 0, R + 50);
       ctx.restore();
     });
   }
   instSel.addEventListener('change', () => { saved.inst = instSel.value; try { const s = JSON.parse(localStorage.getItem('orchestra-realm') || '{}') || {}; s.inst = instSel.value; localStorage.setItem('orchestra-realm', JSON.stringify(s)); } catch (e) {} draw(); });
+  place(shownChapters());
   document.fonts && document.fonts.ready.then(draw);
   draw();
+  // a course from the backend (a test student's): its name, and a chapter for each of its levels
+  wrap.setCourse = ({ name, levels }) => { if (name) course = name; place(shownChapters(levels)); hover = -1; draw(); };
+  wrap.redraw = draw;
   return wrap;
 }

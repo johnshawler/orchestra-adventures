@@ -1,6 +1,6 @@
 // ================================================================ the game: rules, sound, input and the painted HUD
 function createGame(E) {
-  const { G, T, NS, PLAN, GAMES, TERMS, isl, props, placeProps, launchTiles, resetTiles, FIN, R1, R2, R3, R4, R5, R6, tiles, S, K, THREE, set, tintTo, glowing, inkLit, note, writeNote, putClef, staff, arcOn, hairpin, gly, text, clear, pickable, picks, add, group, box, cylZ, M, C, U, PY, CINZEL, CINZEL_B, wispTo, restOf, WS, bump } = E;
+  const { G, T, NS, PLAN, GAMES, PLAYED, TERMS, isl, props, placeProps, launchTiles, resetTiles, FIN, R1, R2, R3, R4, R5, R6, tiles, S, K, THREE, set, tintTo, glowing, inkLit, note, writeNote, putClef, staff, arcOn, hairpin, gly, text, clear, pickable, picks, add, group, box, cylZ, M, C, U, PY, CINZEL, CINZEL_B, wispTo, restOf, WS, bump } = E;
   const LET = { C: 0, D: 1, E: 2, F: 3, G: 4, A: 5, B: 6 }, SEMI = { C: 0, D: 2, E: 4, F: 5, G: 7, A: 9, B: 11 };
   const parseNote = (n) => { const m = /^([A-G])(#|b)?(-?\d)$/.exec(n), acc = m[2] === '#' ? 1 : m[2] === 'b' ? -1 : 0, oct = +m[3];
     return { name: n, letter: m[1], acc, oct, step: LET[m[1]] + 7 * oct, midi: 12 * (oct + 1) + SEMI[m[1]] + acc }; };
@@ -103,8 +103,8 @@ function createGame(E) {
   function setSound(on) { soundOn = on; saved.sound = on; persist(); if (outGain) outGain.gain.value = on ? 1 : 0; }
 
   // ---------------------------------------------------------------- questions from the course backend (src/backend.js, docs/backend.md)
-  // With a student chosen on the test page, each climb asks the backend for its questions: for every game the course has at this
-  // level (Key Signatures has no backend type), one question per round. A question the game cannot show (an unknown term, a note with
+  // With a student chosen on the test page, each climb asks the backend for its questions: for every game the climb plays that the
+  // course has at this level, one question per round. A question the game cannot show (an unknown term, a note with
   // no fingering chart) leaves that island to the game's own. Each backend question's answer is saved with the climb (the state) and
   // the level's snapshot: one entry per island that has a backend question, in climb order; the level is complete when all are answered.
   const BK = { on: false, climb: 0, next: null, resume: null };
@@ -150,7 +150,7 @@ function createGame(E) {
   function place(sets) {
     let n = 0;
     sets.forEach((list, g) => list.forEach((q, r) => {
-      const j = r * NG + g, v = j < NS && !st.began.has(j) ? shown(g, q) : null; if (v == null) return;
+      const p = posOf(g), j = r * NP + p, v = p >= 0 && j < NS && !st.began.has(j) ? shown(g, q) : null; if (v == null) return;
       if (g === 0) st.rhy[r] = v; else st.seqs[SEQ[g]][r] = v;
       st.bq[g][r] = q; n++;
     }));
@@ -174,14 +174,14 @@ function createGame(E) {
     });
   }
   function ask() {
-    const counts = {}; KINDS.forEach((k, g) => { if (BK.types.includes(k)) counts[k] = roundsOf(g); });
+    const counts = {}; KINDS.forEach((k, g) => { if (posOf(g) >= 0 && BK.types.includes(k)) counts[k] = roundsOf(g); });
     if (!Object.keys(counts).length) return Promise.resolve(null);
     return LINK.questions(counts).catch((err) => { console.error('Backend questions:', err); LINK.tell(`The backend sent no questions (${err.message}), so this climb uses the game's own.`, true); return null; });
   }
   // the student's own instrument, by name
   const instFor = (name) => INST.find((i) => flat(i.name) === flat(name) || flat(i.key) === flat(name)) || INST.find((i) => flat(i.name).includes(flat(name)));
   LINK.session().then((s) => {
-    if (!s) return;
+    if (!s || !window.CLIMB_TYPES) return;
     const inst = instFor(s.student.instrument_name || '');
     if (!inst) { LINK.tell(`The game has no ${s.student.instrument_name}, so it uses its own questions and saves nothing.`, true); return; }
     BK.on = true; BK.types = s.types;
@@ -213,8 +213,9 @@ function createGame(E) {
   // a flight is a list of [seconds, story time] keys; story time moves straight between them, the camera path does the easing
   function flyTo(from, to, dur, then) { flyPath([[0, from], [dur, to]], then); }
   function flyPath(keys, then) { G.mode = 'fly'; st.fly = { keys, t0: G.t, then }; }
-  const NG = GAMES.length, gameOf = (j) => j % NG, lapOf = (j) => Math.floor(j / NG);
-  const ROUNDS = Math.ceil(NS / NG), roundsOf = (g) => Math.ceil((NS - g) / NG);   // a short last round leaves some games one fewer
+  // island j plays game PLAYED[j % NP] (an index into GAMES) in round floor(j / NP); posOf(g) is game g's place in each round
+  const NP = PLAYED.length, posOf = (g) => PLAYED.indexOf(g), gameOf = (j) => PLAYED[j % NP], lapOf = (j) => Math.floor(j / NP);
+  const ROUNDS = Math.ceil(NS / NP), roundsOf = (g) => Math.ceil((NS - posOf(g)) / NP);   // a short last round leaves some games one fewer
   const STAGES = window.STAGES = isl.map((_, j) => ({ id: `ch${CH.n}-${GAMES[gameOf(j)].key}-${lapOf(j) + 1}`, chapter: CH.n, game: GAMES[gameOf(j)].name, round: lapOf(j) + 1, number: j + 1, count: NS }));
   const tell = (name, detail) => dispatchEvent(new CustomEvent(name, { detail }));
   const playing = (j) => { window.STAGE = j == null ? null : STAGES[j]; tell('stagechange', window.STAGE); };
@@ -236,7 +237,7 @@ function createGame(E) {
     st.seqs = { finger: perRound(() => noteSeq(3)), write: perRound(() => noteSeq(3)), read: perRound(() => noteSeq(3)), terms: perRound(termSeq), keys: perRound(keySeq) }; st.rhythmPrev = '';
     st.rhy = []; st.bq = GAMES.map(() => []); st.began = new Set(); BK.climb++;
     G.doneAt = new Array(NS).fill(-1); G.endTau = -1; G.finAt = null; G.summaryFade = 0;
-    resetTiles(); GAMES.forEach((_, g) => placeProps(g, g));
+    resetTiles(); PLAYED.forEach((g, k) => placeProps(g, k));
     WS.free = false; WS.pos.copy(restOf(0));
   }
   function begin() {
@@ -256,13 +257,11 @@ function createGame(E) {
     if (g === 4) { clear(R5.dyn); R5.hlMats = []; tiles.forEach((tb) => { tintTo(tb.userData.mat, C.lit); set(tb.userData.mat, 0); }); }
   }
   // each game's props go to the island where it is played next from island k
-  const propsNear = (k) => { const s0 = Math.max(0, k - 1); GAMES.forEach((_, g) => { tidy(g); let i = s0 + (((g - s0) % NG) + NG) % NG; if (i >= NS) i -= NG; placeProps(g, i); }); };
+  const propsNear = (k) => { const s0 = Math.max(0, k - 1); PLAYED.forEach((g, p) => { tidy(g); let i = s0 + (((p - s0) % NP) + NP) % NP; if (i >= NS) i -= NP; placeProps(g, i); }); };
   function startStop(j) {
     const g = gameOf(j);
     G.mode = 'play'; G.island = j; G.tau = hold(j); st.stop = j; st.q = lapOf(j); st.captionAt = G.t; say('');
     st.reach = Math.max(st.reach, j); st.began.add(j); histAt(j); playing(j);
-    // the game two islands back is out of sight now: carry its props up to its next island
-    if (j >= 2 && j - 2 + NG < NS) { tidy(gameOf(j - 2)); placeProps(gameOf(j - 2), j - 2 + NG); }
     wispTo(restOf(j), 0.6, 0.2); sig('onStop', j);
     [setupRhythm, setupFinger, setupWrite, setupRead, setupTerms, setupKeys][g]();
   }
@@ -319,6 +318,8 @@ function createGame(E) {
     if (st.stop !== j) return;
     st.sub = null; say(''); sig('onLeave', j);
     if (j < NS - 1) {
+      // the game played two islands up was last played behind, out of sight: its props go ahead to that island before it comes into view
+      const k = j + 2; if (NP > 2 && k < NS && k >= NP) { tidy(gameOf(k)); placeProps(gameOf(k), k); }
       const runs = [['F4', 'G4', 'Bb4', 'C5', 'D5', 'F5', 'G5'], ['G4', 'Bb4', 'C5', 'D5', 'F5', 'G5', 'Bb5'], ['Bb4', 'C5', 'D5', 'F5', 'G5', 'Bb5', 'C6'], ['C5', 'D5', 'F5', 'G5', 'Bb5', 'C6', 'D6']];
       snd.gust(1.1, 0.12); snd.gliss(runs[j % 4], 0.085, 0.07, now() + 0.5);
       flyPath([[0, G.tau], [0.6, T.leave[j]], [2.8, T.arrive[j + 1]], [3.4, hold(j + 1)]], () => startStop(j + 1));
@@ -1018,7 +1019,7 @@ function createGame(E) {
       ctx.fillText(BK.on ? `Level ${CH.n} · ${st.inst.name} · questions from the course` : `Level ${CH.unit} · ${st.inst.name} · ${st.inst.review.length ? 'new notes' : 'notes'} ${freshPool().map(pretty).join(', ')}`, W / 2, H * 0.62);
       row([{ label: 'Begin', fn: begin }], H * 0.53, W / 2, 1.5);
       const best = (saved.bestPct || {})[bestKey()];
-      if (best && best.some((b) => b != null)) { ctx.font = `700 ${H * 0.022}px "Alegreya"`; ctx.fillStyle = '#d8cfdf'; ctx.fillText('Best: ' + GAMES.map((g, i) => `${g.name} ${best[i] == null ? '–' : best[i] + '%'}`).join(' · '), W / 2, H * 0.665); }
+      if (best && best.some((b) => b != null)) { ctx.font = `700 ${H * 0.022}px "Alegreya"`; ctx.fillStyle = '#d8cfdf'; ctx.fillText('Best: ' + PLAYED.map((i) => `${GAMES[i].name} ${best[i] == null ? '–' : best[i] + '%'}`).join(' · '), W / 2, H * 0.665); }
       return;
     }
     if (G.mode === 'summit') {
@@ -1034,9 +1035,9 @@ function createGame(E) {
         // one dot per island, a row for each climb of the games (one column per game), sized for a fingertip;
         // any island already reached can be touched to go back to it
         const SP = H * 0.068, R0 = H * 0.02, gx = H * 0.075, gy = H * 0.14;
-        ctx.fillStyle = 'rgba(26,14,52,0.45)'; ctx.beginPath(); if (ctx.roundRect) ctx.roundRect(gx - SP * 0.5, gy - SP * 0.5, SP * NG, SP * ROUNDS, SP * 0.3); else ctx.rect(gx - SP * 0.5, gy - SP * 0.5, SP * NG, SP * ROUNDS); ctx.fill();
+        ctx.fillStyle = 'rgba(26,14,52,0.45)'; ctx.beginPath(); if (ctx.roundRect) ctx.roundRect(gx - SP * 0.5, gy - SP * 0.5, SP * NP, SP * ROUNDS, SP * 0.3); else ctx.rect(gx - SP * 0.5, gy - SP * 0.5, SP * NP, SP * ROUNDS); ctx.fill();
         for (let k = 0; k < NS; k++) {
-          const r = k === st.stop && st.sub && st.sub.kind !== 'done' ? null : st.stopRes[k], x = gx + gameOf(k) * SP, y = gy + lapOf(k) * SP, go = canJump(k), idx = st.btns.length, hov = go && st.hover === idx;
+          const r = k === st.stop && st.sub && st.sub.kind !== 'done' ? null : st.stopRes[k], x = gx + (k % NP) * SP, y = gy + lapOf(k) * SP, go = canJump(k), idx = st.btns.length, hov = go && st.hover === idx;
           ctx.beginPath(); ctx.arc(x, y, R0 * (hov ? 1.25 : 1), 0, 7); ctx.fillStyle = r === true ? C.good : r === false ? C.bad : k === st.stop ? '#ffe2a0' : k <= st.reach ? 'rgba(255,255,255,0.6)' : 'rgba(255,255,255,0.22)'; ctx.fill();
           if (hov || k === st.stop) { ctx.lineWidth = H * 0.004; ctx.strokeStyle = '#ffe2a0'; ctx.beginPath(); ctx.arc(x, y, R0 * (hov ? 1.25 : 1) + H * 0.006, 0, 7); ctx.stroke(); }
           st.btns.push({ x: x - SP / 2, y: y - SP / 2, w: SP, h: SP, fn: () => jumpTo(k), off: !go, dot: true });
@@ -1066,7 +1067,7 @@ function createGame(E) {
       ctx.shadowColor = 'rgba(0,0,0,0.7)'; ctx.shadowBlur = H * 0.01;
       ctx.font = `700 ${H * 0.046}px "Texturina"`; ctx.fillStyle = '#ffe2a0'; ctx.fillText(`${Math.round(finalPct() * up)}% correct`, W / 2, y0);
       ctx.font = `700 ${H * 0.024}px "Alegreya"`;
-      GAMES.forEach((g, i) => { const tl = st.tallies[i], x = W / 2 + (i - (GAMES.length - 1) / 2) * W * (GAMES.length > 5 ? 0.148 : 0.17), e = K.seg(t, st.sumAt + 0.5 + i * 0.1, st.sumAt + 0.9 + i * 0.1, K.ease.out); ctx.globalAlpha = a * e; ctx.fillStyle = '#d8cfdf'; ctx.fillText(g.name, x, y0 + H * (0.058 + 0.01 * (1 - e))); ctx.fillStyle = FIN.accent; ctx.fillText(tl && tl.n ? pctOf(tl) + '%' : st.skipped[i] ? 'no chart yet' : 'not played', x, y0 + H * (0.092 + 0.01 * (1 - e))); });
+      PLAYED.forEach((i, p) => { const g = GAMES[i], tl = st.tallies[i], x = W / 2 + (p - (NP - 1) / 2) * W * (NP > 5 ? 0.148 : 0.17), e = K.seg(t, st.sumAt + 0.5 + p * 0.1, st.sumAt + 0.9 + p * 0.1, K.ease.out); ctx.globalAlpha = a * e; ctx.fillStyle = '#d8cfdf'; ctx.fillText(g.name, x, y0 + H * (0.058 + 0.01 * (1 - e))); ctx.fillStyle = FIN.accent; ctx.fillText(tl && tl.n ? pctOf(tl) + '%' : st.skipped[i] ? 'no chart yet' : 'not played', x, y0 + H * (0.092 + 0.01 * (1 - e))); });
       ctx.shadowColor = 'transparent'; ctx.shadowBlur = 0; ctx.globalAlpha = 1;
       if (a > 0.9) {
         row([{ label: 'Climb again', fn: begin }], H * 0.932);

@@ -10,16 +10,28 @@ const autoSize = () => {
 const size = params.get('size') ? params.get('size').split('x').map(Number) : autoSize();
 // no chapter chosen: show the realm map instead of a climb
 const MAP = !params.has('ch'), chSel = $('chapter'), bMap = $('map');
-CHAPTERS.forEach((c) => { const o = document.createElement('option'); o.value = c.n; o.textContent = `${c.n}. ${c.title}`; chSel.append(o); });
+// the chapter list: one per course level (Orchestra 1's twelve, or a test student's course from the backend), and the open one
+const listChapters = (levels) => {
+  const keep = chSel.value, list = shownChapters(levels); if (!MAP && !list.includes(CH)) list.push(CH);
+  chSel.replaceChildren(...(MAP ? [new Option('Choose…', '')] : []), ...list.map((c) => new Option(`${c.n}. ${c.title}`, c.n)));
+  chSel.value = MAP ? '' : (keep || CH.n);
+};
+listChapters(); addEventListener('course', (e) => listChapters(e.detail.levels));
 chSel.addEventListener('change', () => { const u = new URL(location.href); u.searchParams.set('ch', chSel.value); location.href = u.toString(); });
 bMap.addEventListener('click', () => { const u = new URL(location.href); u.searchParams.delete('ch'); location.href = u.toString(); });
 if (MAP) {
   let saved = {}; try { saved = JSON.parse(localStorage.getItem('orchestra-realm') || '{}') || {}; } catch (e) {}
   INST.forEach((i) => { const o = document.createElement('option'); o.value = i.key; o.textContent = i.name; sel.append(o); });
   sel.value = INST.some((i) => i.key === saved.inst) ? saved.inst : 'violin';
-  chSel.insertBefore(Object.assign(document.createElement('option'), { value: '', textContent: 'Choose…' }), chSel.firstChild); chSel.value = '';
   bMap.hidden = true; bSnd.hidden = true; bRestart.hidden = true; noteEl.hidden = true;
-  showRealmMap(document.querySelector('.stage'), sel);
+  const map = showRealmMap(document.querySelector('.stage'), sel);
+  addEventListener('course', (e) => map.setCourse(e.detail));
+  // a test student (src/backend.js): their course's chapters, and their own instrument's best results
+  const flat = (x) => String(x).toLowerCase().replace(/[^a-z]/g, '');
+  LINK.session().then((s) => {
+    const i = s && INST.find((x) => flat(x.name) === flat(s.student.instrument_name) || flat(x.key) === flat(s.student.instrument_name));
+    if (i) { sel.value = i.key; sel.disabled = true; sel.title = 'The test student\'s instrument'; map.redraw(); }
+  });
   window.READY = true;
 }
 if (!MAP) try {

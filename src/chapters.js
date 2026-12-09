@@ -150,8 +150,10 @@ const CHAPTERS = [
     },
   },
 ];
-const RELEASED = 12;   // chapters up to this one are on the public site (a chapter in progress sits above it until it ships)
-CHAPTERS.splice(CHAPTERS.findIndex((c) => c.n > RELEASED) >>> 0);
+// the chapters a course of `levels` levels has (at least one, and at most the twelve landmarks): with a test student the
+// backend's course structure decides (the 'course' event, src/backend.js); without one, Orchestra 1's twelve
+const COURSE_LEVELS = 12;
+const shownChapters = (levels = COURSE_LEVELS) => CHAPTERS.slice(0, Math.max(1, Math.min(CHAPTERS.length, levels || COURSE_LEVELS)));
 const CH = CHAPTERS.find((c) => c.n === +params.get('ch')) || CHAPTERS[0];
 
 // every instrument, set up for this chapter: the unit's new notes, and the earlier units' notes for review
